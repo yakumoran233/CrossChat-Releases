@@ -1,3 +1,5 @@
+> 📢 **软件交流群 QQ 群号：1138019894**（开源免费 · 使用交流 · 问题反馈）
+
 # 更好的聊天互通（CrossChat）—— 方舟：生存飞升（ASA）跨服聊天 + QQ 群互通
 
 > 软件现名「**更好的聊天互通**」，exe 文件名仍为 `CrossChat.exe`，方便直接覆盖旧版。
@@ -5,6 +7,7 @@
 
 ## 下载与快速开始（v1.9.0）
 
+- **简洁版上手教程**：见 [使用说明.md](./使用说明.md)
 - **最新发布页**：<https://github.com/yakumoran233/CrossChat-Releases/releases/latest>
   - `CrossChat-<版本号>.exe`：**精简本体**（约 13.5 MiB，内置 `CrossChat.dll`，单文件免 Python）。
   - `CrossChat-mapdata-<版本号>.zip`：**地图数据包**（约 10.2 MiB，资源分布 / 龙刷新密度图按需下载）。
