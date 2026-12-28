@@ -30,6 +30,8 @@ from aiohttp import web
 ROOT = Path(__file__).resolve().parent.parent
 BOT = ROOT / "bridge" / "bot.py"
 sys.path.insert(0, str(ROOT / "bridge"))
+# 测试期间不要真的去改本机 Windows 任务计划（唤醒任务由 test_wake_task_unit 用假 _run 单独验证）
+os.environ["CROSSCHAT_DISABLE_WAKE_TASK"] = "1"
 
 import bot as botmod  # noqa: E402
 
@@ -830,6 +832,290 @@ def test_tasks_scheduler_unit() -> None:
     nxt2 = botmod.TasksScheduler._next_daily_after(now, ["25:99", "bad"])
     assert nxt2 == now + 86400.0, nxt2
     print("[ok] 定时任务调度单元测试通过（倒计时公告 / 到点执行 / 顺延 / 每日时刻）")
+
+
+def test_wipe_notify_unit() -> None:
+    """清理野生龙完成后的 QQ 群提醒：多图全成功 / 单图成功 / 部分失败 / 全部失败 / 关闭开关。"""
+
+    class FakeNotifyBridge:
+        def __init__(self, notify: bool = True):
+            self.config = {"tasks": {"notify_qq": notify}}
+            self.sent: list[str] = []
+            self.events: list[tuple[str, str]] = []
+
+        def render(self, key: str, **data):
+            tpl = botmod.DEFAULT_CONFIG["templates"].get(key, "")
+            return botmod.render_template(tpl, **data)
+
+        async def send_group(self, text: str) -> bool:
+            self.sent.append(text)
+            return True
+
+        def log_event(self, kind: str, text: str) -> None:
+            self.events.append((kind, text))
+
+    def item(name: str, disp: str, ok: bool = True) -> dict:
+        return {"map": name, "display": disp, "ok": ok, "message": "ok" if ok else "RCON 失败", "reply": "OK" if ok else ""}
+
+    async def run() -> None:
+        # 多张地图全部成功 → 一条「所有服务器清理野生龙成功」（而不是每张图各发一条）
+        br = FakeNotifyBridge()
+        res = {"kind": "wipe", "results": [item("Server2", "孤岛"), item("Server3", "仙境")]}
+        await botmod.Bridge._notify_wipe_result(br, res)
+        assert br.sent == ["所有服务器清理野生龙成功"], br.sent
+        assert any("已发送清理野生龙 QQ 提醒" in t for _, t in br.events), br.events
+
+        # 单张地图成功 → 「{地图}清理野生龙成功」
+        br = FakeNotifyBridge()
+        await botmod.Bridge._notify_wipe_result(br, {"kind": "wipe", "results": [item("Server2", "孤岛")]})
+        assert br.sent == ["孤岛清理野生龙成功"], br.sent
+
+        # 部分成功 / 全部失败：把成功、失败情况说清楚
+        br = FakeNotifyBridge()
+        await botmod.Bridge._notify_wipe_result(
+            br, {"kind": "wipe", "results": [item("Server2", "孤岛"), item("Server3", "仙境", False)]})
+        assert br.sent == ["清理野生龙完成：1 张成功，1 张失败（仙境）"], br.sent
+
+        br = FakeNotifyBridge()
+        await botmod.Bridge._notify_wipe_result(
+            br, {"kind": "wipe", "results": [item("Server2", "孤岛", False), item("Server3", "仙境", False)]})
+        assert br.sent == ["清理野生龙失败：孤岛、仙境"], br.sent
+
+        # 关闭提醒开关后不发群
+        br = FakeNotifyBridge(notify=False)
+        await botmod.Bridge._notify_wipe_result(br, {"kind": "wipe", "results": [item("Server2", "孤岛")]})
+        assert br.sent == [] and br.events == [], (br.sent, br.events)
+
+    asyncio.run(run())
+    print("[ok] 清理野生龙 QQ 提醒单元测试通过（全服 / 单图 / 部分失败 / 全失败 / 开关）")
+
+
+def test_tasks_missed_grace_unit() -> None:
+    """错过宽限期：电脑睡眠/程序没开导致到点时没执行，唤醒后超过宽限期直接跳过不补跑（并发 QQ 提醒）；
+    只晚一点点（在宽限期内）仍正常执行；另验证防睡眠配置与 Windows 防睡眠线程。"""
+
+    class FakeBridge:
+        def __init__(self, cfg: dict):
+            self.config = cfg
+            self.calls: list = []
+            self.events: list = []
+            self.sent: list = []
+
+        def task_target_maps(self):
+            return None
+
+        async def run_task_action(self, kind: str, scheduled: bool = False):
+            self.calls.append((kind, scheduled))
+            return {"ok": True}
+
+        async def broadcast_to_plugins(self, payload, exclude=None, only_maps=None):
+            return 1
+
+        def log_event(self, kind: str, text: str):
+            self.events.append((kind, text))
+
+        def render(self, key: str, **data):
+            return botmod.render_template(botmod.DEFAULT_CONFIG["templates"][key], **data)
+
+        async def send_group(self, text: str) -> bool:
+            self.sent.append(text)
+            return True
+
+    def make_cfg(grace: int = 15) -> dict:
+        return {"tasks": {
+            "wipe_enabled": True, "save_enabled": False, "mode": "daily",
+            "daily_times": ["04:00"], "announce": False, "announce_minutes": [],
+            "wipe_text": "x", "save_text": "y", "target": "all",
+            "notify_qq": True, "missed_grace_minutes": grace,
+        }}
+
+    async def run_skip() -> None:
+        # 模拟计划 8 小时前（例如 04:00）就该执行，但电脑睡到 12:00 才唤醒 → 超过 15 分钟宽限期，跳过不补跑
+        cfg = make_cfg(15)
+        br = FakeBridge(cfg)
+        sched = botmod.TasksScheduler(br)
+        sched._sig = sched._sig_of(cfg["tasks"])
+        sched._next_run = time.time() - 8 * 3600
+        sched.start()
+        try:
+            await asyncio.sleep(1.3)
+            assert br.calls == [], br.calls
+            st = sched.status()
+            sk = st["last_skipped"]
+            assert sk is not None, st
+            assert sk["late_minutes"] >= 479 and sk["grace_minutes"] == 15, sk
+            assert any("已错过" in t and "跳过" in t for _, t in br.events), br.events
+            assert len(br.sent) == 1 and "本次不补跑" in br.sent[0] and "清理野生龙" in br.sent[0], br.sent
+            assert st["next_run"] and st["next_run"] > time.time(), st
+            assert time.strftime("%H:%M", time.localtime(st["next_run"])) == "04:00", st
+        finally:
+            await sched.stop()
+
+    async def run_within_grace() -> None:
+        # 只晚了 5 分钟（睡眠很短）→ 在 15 分钟宽限期内，仍应立即执行一次
+        cfg = make_cfg(15)
+        br = FakeBridge(cfg)
+        sched = botmod.TasksScheduler(br)
+        sched._sig = sched._sig_of(cfg["tasks"])
+        sched._next_run = time.time() - 5 * 60
+        sched.start()
+        try:
+            await asyncio.sleep(1.3)
+            assert br.calls == [("wipe", True)], br.calls
+            assert sched.status()["last_skipped"] is None
+            assert br.sent == [], br.sent
+        finally:
+            await sched.stop()
+
+    asyncio.run(run_skip())
+    asyncio.run(run_within_grace())
+
+    # 配置默认值与归一化
+    cfg = botmod.normalize_config({})
+    assert cfg["tasks"]["missed_grace_minutes"] == 15, cfg["tasks"]["missed_grace_minutes"]
+    assert cfg["tasks"]["wake_computer"] is True, cfg["tasks"]
+    assert cfg["runtime"]["prevent_sleep"] is False, cfg["runtime"]
+    assert botmod.DEFAULT_CONFIG["templates"]["task_missed"]
+    cfg2 = botmod.normalize_config({"tasks": {"missed_grace_minutes": 0}, "runtime": {"prevent_sleep": False}})
+    assert cfg2["tasks"]["missed_grace_minutes"] == 1, cfg2["tasks"]["missed_grace_minutes"]
+    assert cfg2["runtime"]["prevent_sleep"] is False, cfg2["runtime"]
+
+    # Windows 防睡眠线程：开启时 active=True，关闭后释放
+    if os.name == "nt":
+        flag = {"on": True}
+        sb = botmod.SleepBlocker(lambda: flag["on"])
+        sb.start()
+        try:
+            deadline = time.time() + 3
+            while time.time() < deadline and not sb.active:
+                time.sleep(0.05)
+            assert sb.active is True, "SetThreadExecutionState(ES_SYSTEM_REQUIRED) 应生效"
+            flag["on"] = False
+            sb.poke()
+            deadline = time.time() + 3
+            while time.time() < deadline and sb.active:
+                time.sleep(0.05)
+            assert sb.active is False, sb.active
+        finally:
+            sb.stop()
+    print("[ok] 错过宽限期跳过 / 防睡眠单元测试通过")
+
+
+def test_wake_task_unit() -> None:
+    """到点自动唤醒电脑：任务计划 XML 生成（每日 / 间隔 / WakeToRun）+ WakeTaskManager 同步与移除（假 schtasks）。"""
+    def local_ts(y, mo, d, h, mi, s=0):
+        return time.mktime((y, mo, d, h, mi, s, 0, 0, -1))
+
+    exe = r"C:\Apps\CrossChat\CrossChat.exe"
+    xml = botmod.build_wake_task_xml(exe, "--wake-hold 120", daily_times=["04:00", "16:30"],
+                                     now_ts=local_ts(2026, 12, 29, 2, 0))
+    assert "<WakeToRun>true</WakeToRun>" in xml
+    assert xml.count("<CalendarTrigger>") == 2 and "<DaysInterval>1</DaysInterval>" in xml, xml
+    assert "2026-12-29T04:00:00" in xml and "2026-12-29T16:30:00" in xml, xml
+    assert "--wake-hold 120" in xml and "CrossChat.exe" in xml
+    assert "<LogonType>InteractiveToken</LogonType>" in xml and "<RunLevel>LeastPrivilege</RunLevel>" in xml
+
+    # 已过的时刻自动顺延到明天（例如当前 12:00，04:00 已过 → StartBoundary 明天 04:00）
+    xml2 = botmod.build_wake_task_xml(exe, "--wake-hold 120", daily_times=["04:00"],
+                                      now_ts=local_ts(2026, 12, 29, 12, 0))
+    assert "2026-12-30T04:00:00" in xml2, xml2
+
+    # 间隔模式：重复触发
+    xml3 = botmod.build_wake_task_xml(exe, "--wake-hold 120", interval_minutes=60,
+                                      now_ts=local_ts(2026, 12, 29, 2, 0))
+    assert "<TimeTrigger>" in xml3 and "<Interval>PT60M</Interval>" in xml3, xml3
+    assert "2026-12-29T03:00:00" in xml3, xml3
+    try:
+        botmod.build_wake_task_xml(exe, "--wake-hold 120", daily_times=["bad"])
+        raise AssertionError("无效时间应抛 ValueError")
+    except ValueError:
+        pass
+
+    class FakeBridge:
+        def __init__(self, cfg):
+            self.config = cfg
+            self.config_path = Path(td) / "config.json"
+
+    with tempfile.TemporaryDirectory() as td:
+        calls: list = []
+
+        def fake_run(cmd, timeout: float = 25.0):
+            calls.append(list(cmd))
+            if cmd and cmd[0] == "powercfg":
+                # 模拟中文系统：交流电源允许唤醒定时器 = 启用
+                return 0, "当前交流电源设置索引: 0x00000001\n当前直流电源设置索引: 0x00000000"
+            if cmd and cmd[0] == "schtasks" and "/Delete" in cmd:
+                return 1, "错误: 系统找不到指定的文件。"
+            return 0, "SUCCESS"
+
+        cfg = {"tasks": {"wipe_enabled": True, "save_enabled": False, "mode": "daily",
+                         "daily_times": ["04:00"], "wake_computer": True}}
+        mgr = botmod.WakeTaskManager(FakeBridge(cfg))
+        mgr._run = fake_run  # 实例属性覆盖静态方法，不真跑 schtasks
+        prev_env = os.environ.pop("CROSSCHAT_DISABLE_WAKE_TASK", None)
+        try:
+            st = mgr.sync()
+            assert st["registered"] is True and st["ok"] is True and st["wake_timers_ac"] == 1, st
+            assert st["wake_timers_disabled"] is False
+            assert any(c[0] == "schtasks" and "/Create" in c and "/XML" in c for c in calls), calls
+            xml_file = Path(td) / "_wake_task.xml"
+            assert xml_file.is_file()
+            written = xml_file.read_bytes().decode("utf-16")
+            assert "<WakeToRun>true</WakeToRun>" in written and "<CalendarTrigger>" in written, written
+            assert "T04:00:00</StartBoundary>" in written and "--wake-hold 120" in written, written
+
+            # 关闭 wake_computer → 删除任务
+            calls.clear()
+            cfg["tasks"]["wake_computer"] = False
+            st2 = mgr.sync()
+            assert st2["registered"] is False and st2["ok"] is True, st2
+            assert any(c[:3] == ["schtasks", "/Delete", "/TN"] for c in calls), calls
+
+            # 启用但撤掉定时任务 → 也删除任务
+            calls.clear()
+            cfg["tasks"]["wake_computer"] = True
+            cfg["tasks"]["wipe_enabled"] = False
+            st3 = mgr.sync()
+            assert st3["registered"] is False and st3["ok"] is True, st3
+            assert any(c[:3] == ["schtasks", "/Delete", "/TN"] for c in calls), calls
+
+            # 只开了定时存档 / 间隔模式 → 用 TimeTrigger 注册
+            calls.clear()
+            cfg["tasks"].update({"wipe_enabled": False, "save_enabled": True,
+                                 "mode": "interval", "interval_minutes": 30})
+            st4 = mgr.sync()
+            assert st4["registered"] is True, st4
+            written = xml_file.read_bytes().decode("utf-16")
+            assert "<TimeTrigger>" in written and "<Interval>PT30M</Interval>" in written, written
+
+            # 电源计划禁用唤醒定时器 → 提示
+            mgr.wake_timers_ac = 0
+            assert mgr.status()["wake_timers_disabled"] is True
+
+            # 注册失败时如实报告
+            def fail_run(cmd, timeout: float = 25.0):
+                if cmd and cmd[0] == "powercfg":
+                    return 0, "当前交流电源设置索引: 0x00000001"
+                return 1, "拒绝访问。"
+
+            mgr._run = fail_run
+            st5 = mgr.sync()
+            assert st5["registered"] is False and st5["ok"] is False and "拒绝访问" in st5["message"], st5
+
+            # 程序退出移除任务
+            calls.clear()
+            mgr._run = fake_run
+            mgr.remove()
+            assert mgr.registered is False and any(c[:3] == ["schtasks", "/Delete", "/TN"] for c in calls), calls
+        finally:
+            if prev_env is not None:
+                os.environ["CROSSCHAT_DISABLE_WAKE_TASK"] = prev_env
+
+    # --wake-hold 极简模式：保持短时间后正常返回 0（Windows 会调用 SetThreadExecutionState）
+    t0 = time.time()
+    assert botmod._run_wake_hold(1) == 0
+    assert 0.8 <= time.time() - t0 < 6.0, time.time() - t0
+    print("[ok] 到点自动唤醒电脑单元测试通过（任务 XML / 同步 / 移除 / --wake-hold）")
 
 
 # ---------------------------------------------------------------------------
@@ -3056,6 +3342,9 @@ async def main() -> None:
         assert rr["results"][0]["map"] == "Server2" and rr["results"][0]["ok"] is True, rr
         assert rr["results"][0]["reply"] == "OK", rr
         assert rcon.commands == ["DestroyWildDinos"], rcon.commands
+        # 清理野生龙结束后自动在 QQ 群提醒（本用例里 Server2 成功、Server3 未配置 RCON → 部分成功提醒）
+        wmsg = await mock.wait_group("清理野生龙")
+        assert wmsg == "清理野生龙完成：1 张成功，1 张失败（Server3）", wmsg
         code, res = await http_json(session, "POST", base + "/api/tasks/run", {"kind": "save"})
         assert code == 200 and res.get("ok") is True, (code, res)
         assert rcon.commands == ["DestroyWildDinos", "SaveWorld"], rcon.commands
@@ -3099,6 +3388,17 @@ async def main() -> None:
         arks.mkdir(parents=True, exist_ok=True)
         src_ark = arks / "Astraeos_WP.ark"
         src_ark.write_bytes(b"ARK-SAVE-DATA" * 100)
+        # 游戏自己轮转出来的历史备份快照（点一次「立即存档」时不应该被一起复制）+ 目录里另一张图的主存档
+        snap1 = arks / "Astraeos_WP_26.12.2026_16.23.18.ark"
+        snap2 = arks / "Astraeos_WP_20261228-010203.ark"
+        snap1.write_bytes(b"ARK-OLD-SNAPSHOT-1" * 50)
+        snap2.write_bytes(b"ARK-OLD-SNAPSHOT-2" * 50)
+        other_main = arks / "TheIsland_WP.ark"
+        other_main.write_bytes(b"OTHER-MAP-SAVE" * 50)
+        old_ts = time.time() - 3600
+        os.utime(snap1, (old_ts - 20, old_ts - 20))
+        os.utime(snap2, (old_ts - 10, old_ts - 10))
+        os.utime(other_main, (old_ts, old_ts))   # 不是刚 SaveWorld 的那张图 → 不应备份
         auto_dir = bak_root / "CrossChatAutoSaves" / "Server2"
         auto_dir.mkdir(parents=True, exist_ok=True)
         old_stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(time.time() - 3 * 86400))
@@ -3118,16 +3418,22 @@ async def main() -> None:
                                        "auto_delete_enabled": True, "keep_days": 1, "wait_seconds": 0})
         code, res = await http_json(session, "POST", base + "/api/config", new_cfg)
         assert code == 200 and res.get("ok") is True, (code, res)
+        files_before_save = {p.name for p in auto_dir.iterdir()}
         rcon.commands.clear()
         code, res = await http_json(session, "POST", base + "/api/tasks/run", {"kind": "save"})
         assert code == 200 and res.get("ok") is True, (code, res)
         rr = res["result"]
         assert [x["map"] for x in rr["results"]] == ["Server2"], rr["results"]
         bk = rr["results"][0].get("backup") or {}
+        # 点一次「立即存档」只会多出 1 份当前主存档；游戏自带的历史备份快照 / 其它地图主存档都不会被复制
         assert bk.get("enabled") is True and bk.get("ok") is True and len(bk.get("copied") or []) == 1, bk
+        assert bk.get("skipped") == 2, bk
+        files_after_save = {p.name for p in auto_dir.iterdir()}
+        assert len(files_after_save - files_before_save) == 1, files_after_save - files_before_save
         copied = Path(bk["copied"][0])
         assert copied.is_file() and copied.read_bytes() == src_ark.read_bytes(), copied
         assert copied.parent == auto_dir and copied.name.startswith("CrossChat_Astraeos_WP_") and copied.name.endswith(".ark"), copied
+        assert "已跳过游戏自带的 2 个历史备份快照" in bk.get("message", ""), bk.get("message")
         assert not old_own.exists(), "超过保留天数的本程序旧备份应被自动删除"
         assert new_own.exists(), "未超过保留天数的备份不应删除"
         for nm in keep_names:
@@ -3932,6 +4238,9 @@ if __name__ == "__main__":
     test_colors_and_config()
     test_rcon_config()
     test_tasks_scheduler_unit()
+    test_wipe_notify_unit()
+    test_tasks_missed_grace_unit()
+    test_wake_task_unit()
     test_discover_roots_unit()
     test_ark_update_unit()
     test_hanhua_update_unit()

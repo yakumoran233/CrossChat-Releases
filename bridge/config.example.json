@@ -137,7 +137,13 @@
     ],
     "wipe_text": "【系统】野生恐龙清理还有 {minutes} 分钟，请注意收龙！",
     "save_text": "【系统】服务器即将存档，还有 {minutes} 分钟。",
-    "target": "all"
+    "target": "all",
+    "notify_qq": true,
+    "missed_grace_minutes": 15,
+    "wake_computer": true
+  },
+  "runtime": {
+    "prevent_sleep": false
   },
   "map_aliases": {},
   "maps": [

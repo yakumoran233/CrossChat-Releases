@@ -51,7 +51,7 @@ try:
 except Exception:  # pragma: no cover - 打包或包内导入时走相对导入
     from .ark_maps import ArkMaps
 
-VERSION = "1.9.0"
+VERSION = "1.9.3"
 UPDATE_DEFAULT_REPO = "yakumoran233/CrossChat-Releases"
 UPDATE_DEFAULT_MIRRORS = ["https://gh-proxy.com/", "https://ghproxy.net/", "https://ghfast.top/"]
 
@@ -239,6 +239,16 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "server_started": "[[{map}]] 服务器已开服，可以进服啦",
         # 停服提醒（本机检测到红 / 已停止且没能自动开启时）：{map}=地图显示名，{server}=开服器 profile 名，{reason}=原因
         "server_stopped": "[[{map}]] 服务器已停止运行（可能炸服了），请尽快处理！",
+        # 清理野生龙完成后的 QQ 群提醒：{map}=地图显示名；{count}=成功张数；{maps}=成功地图显示名（顿号分隔）
+        "wipe_done_all": "所有服务器清理野生龙成功",
+        "wipe_done_one": "{map}清理野生龙成功",
+        # 部分成功 / 全部失败：{ok}=成功张数，{failed}=失败张数，{total}=总张数，{failed_maps}=失败地图显示名
+        "wipe_done_partial": "清理野生龙完成：{ok} 张成功，{failed} 张失败（{failed_maps}）",
+        "wipe_done_failed": "清理野生龙失败：{failed_maps}",
+        # 定时任务错过计划时间（电脑睡眠 / 程序当时没运行，且已超过宽限期，本次跳过不补跑）
+        # {labels}=清野/存档等任务名，{time}=原计划时间，{late_minutes}=晚了多少分钟，
+        # {grace_minutes}=宽限期分钟数，{next}=下一次执行时间
+        "task_missed": "定时任务已错过：计划 {time} 的{labels}晚了 {late_minutes} 分钟（宽限期 {grace_minutes} 分钟），本次不补跑，下次执行：{next}",
     },
     # QQ 机器人（NapCat）一键安装：面板点按钮自动下载/安装/配置
     "napcat": {
@@ -335,8 +345,25 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "wipe_text": "【系统】野生恐龙清理还有 {minutes} 分钟，请注意收龙！",
         "save_text": "【系统】服务器即将存档，还有 {minutes} 分钟。",
         "target": "all",                 # all=全部已开服，或某张地图的标识（如 Server2）
+        # 清理野生龙完成（定时或手动都算）后在 QQ 群发结果提醒：
+        # 全部目标地图成功 → 模板 wipe_done_all（多图）/ wipe_done_one（单图）；部分失败/全部失败也会提醒
+        # 错过宽限期（分钟）：到点时程序/电脑在睡眠或没运行，唤醒后如果已经比计划时间晚了超过这个分钟数，
+        # 本次直接跳过（不补跑，避免中午开机突然清龙），等下一个计划时间；晚了但还在宽限期内才立即执行。
+        "missed_grace_minutes": 15,
+        # 到点自动唤醒电脑：注册 Windows 任务计划（WakeToRun）在每日计划时刻唤醒睡眠中的电脑，
+        # 由常驻的 CrossChat 立刻执行清野/存档，完成后系统照常睡眠（不需要 24 小时不睡）。
+        "wake_computer": True,
+        "notify_qq": True,
     },
-    # 存档文件备份（可选）：存档（SaveWorld）成功后把实例 SavedArks\*.ark 复制到用户指定目录；
+    # 程序自身运行选项
+    "runtime": {
+        # 可选：程序运行期间阻止 Windows 自动空闲睡眠（SetThreadExecutionState(ES_SYSTEM_REQUIRED)）。
+        # 默认关闭——服务器应保持正常睡眠周期，靠 tasks.wake_computer 到点唤醒即可；
+        # 只有电脑无法被唤醒、必须常开不睡时才需要打开。只阻止「空闲自动睡眠」，不影响手动睡眠/合盖/关屏。
+        "prevent_sleep": False,
+    },
+    # 存档文件备份（可选）：存档（SaveWorld）成功后把该地图当前的 .ark 主存档（1 份）
+    # 复制到用户指定目录；不会复制游戏自带的 *_WP_日期_时间.ark 历史备份快照。
     # 自动删除只清理 <备份目录>\CrossChatAutoSaves 下本程序创建的 CrossChat_*_YYYYMMDD-HHMMSS.ark（危险操作，默认关闭）
     "save_backup": {
         "enabled": False,
@@ -567,6 +594,16 @@ def normalize_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
     tk["wipe_text"] = str(tk.get("wipe_text") or DEFAULT_CONFIG["tasks"]["wipe_text"])
     tk["save_text"] = str(tk.get("save_text") or DEFAULT_CONFIG["tasks"]["save_text"])
     tk["target"] = str(tk.get("target") or "all").strip() or "all"
+    tk["notify_qq"] = bool(tk.get("notify_qq", True))
+    tk["missed_grace_minutes"] = max(1, min(1440, to_int(tk.get("missed_grace_minutes"), 15)))
+    tk["wake_computer"] = bool(tk.get("wake_computer", True))
+
+    # ---------------- 程序运行选项 ----------------
+    rt = merged.get("runtime")
+    if not isinstance(rt, dict):
+        rt = {}
+        merged["runtime"] = rt
+    rt["prevent_sleep"] = bool(rt.get("prevent_sleep", False))
 
     # ---------------- 存档文件备份 ----------------
     sb = merged.get("save_backup")
@@ -1073,6 +1110,9 @@ class OneBotClient:
         self.last_error = ""
         self._task: Optional[asyncio.Task] = None
         self._pending: Dict[str, asyncio.Future] = {}
+        # 上次把「连接失败/断开」写进实时动态的时间（monotonic）；断线重连期间每 10 分钟最多记一条，
+        # 避免 QQ 机器人没开时每 3 秒刷一条把「实时动态」300 条容量占满、把定时清野/存档等日志挤掉
+        self._last_conn_warn = 0.0
 
     @property
     def bid(self) -> str:
@@ -1128,6 +1168,7 @@ class OneBotClient:
                     self.ws = ws
                     self.connected = True
                     self.last_error = ""
+                    self._last_conn_warn = 0.0
                     self.bridge.log_event("onebot", f"QQ 机器人「{label}」已连接: {url}")
                     login_task = asyncio.create_task(self._fetch_login_info(ws), name=f"logininfo-{self.bid}")
                     async for msg in ws:
@@ -1144,7 +1185,15 @@ class OneBotClient:
                 raise
             except Exception as exc:  # noqa: BLE001
                 self.last_error = str(exc)
-                self.bridge.log_event("warn", f"QQ 机器人「{label}」连接失败/断开: {exc}")
+                now_m = time.monotonic()
+                if now_m - self._last_conn_warn >= 600.0:
+                    self._last_conn_warn = now_m
+                    self.bridge.log_event(
+                        "warn",
+                        f"QQ 机器人「{label}」连接失败/断开: {exc}（每 3 秒自动重连，之后 10 分钟内不再重复刷屏）",
+                    )
+                else:
+                    log.debug("QQ 机器人「%s」连接失败/断开（已节流）: %s", label, exc)
             finally:
                 if login_task is not None and not login_task.done():
                     login_task.cancel()
@@ -2671,6 +2720,60 @@ class PlayerStore:
 SAVE_BACKUP_SUBDIR = "CrossChatAutoSaves"
 # 本程序自动备份的文件名：CrossChat_<原名>[_序号]_YYYYMMDD-HHMMSS.ark
 RE_SAVE_BACKUP_NAME = re.compile(r"^CrossChat_(?P<stem>.+)_(?P<stamp>\d{8}-\d{6})\.ark$")
+# 游戏（ARK）自己轮转生成的历史备份快照（不是当前存档）：
+#   <存档名>_DD.MM.YYYY_HH.MM.SS.ark 或 <存档名>_YYYYMMDD-HHMMSS.ark
+# 例：Aberration_WP_26.12.2026_06.46.01.ark、TheIsland_WP_20261228-123456.ark
+# 备份时这些一律跳过，只复制当前主存档（如 Aberration_WP.ark）一份，避免点一次「立即存档」复制出几十个历史存档。
+RE_ARK_WORLD_SNAPSHOT = re.compile(r"^(?P<base>.+)_(?:\d{2}\.\d{2}\.\d{4}_\d{2}\.\d{2}\.\d{2}|\d{8}-\d{6})$")
+
+
+def pick_folder_dialog(initial: str = "", title: str = "选择文件夹") -> str:
+    """在运行本程序的 Windows 电脑上弹出系统「选择文件夹」对话框。
+
+    返回用户选中的文件夹绝对路径；点取消返回 ""。由后端弹框（浏览器拿不到完整本地路径），
+    通过 Windows 自带的 PowerShell + System.Windows.Forms.FolderBrowserDialog 实现，
+    不依赖 tkinter（打包后的 exe 不需要额外带 Tcl/Tk）。
+    """
+    if os.name != "nt":
+        raise RuntimeError("当前系统不支持图形「选择文件夹」对话框，请手动填写路径")
+    init_b64 = base64.b64encode(str(initial or "").strip().encode("utf-8")).decode("ascii")
+    title_b64 = base64.b64encode(str(title or "选择文件夹").encode("utf-8")).decode("ascii")
+    script = (
+        "$ErrorActionPreference = 'Stop'\n"
+        "Add-Type -AssemblyName System.Windows.Forms\n"
+        f"$title = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{title_b64}'))\n"
+        f"$init = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{init_b64}'))\n"
+        "$dlg = New-Object System.Windows.Forms.FolderBrowserDialog\n"
+        "$dlg.Description = $title\n"
+        "$dlg.ShowNewFolderButton = $true\n"
+        "if ($init -and (Test-Path -LiteralPath $init -PathType Container)) { $dlg.SelectedPath = $init }\n"
+        "$owner = New-Object System.Windows.Forms.Form\n"
+        "$owner.TopMost = $true\n"
+        "$owner.StartPosition = 'CenterScreen'\n"
+        "$owner.WindowState = 'Minimized'\n"
+        "$owner.ShowInTaskbar = $false\n"
+        "$r = $dlg.ShowDialog($owner)\n"
+        "$owner.Dispose()\n"
+        "if ($r -eq [System.Windows.Forms.DialogResult]::OK -and $dlg.SelectedPath) {\n"
+        "  [Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($dlg.SelectedPath)))\n"
+        "}\n"
+    )
+    enc = base64.b64encode(script.encode("utf-16le")).decode("ascii")
+    proc = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-STA", "-WindowStyle", "Hidden", "-EncodedCommand", enc],
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        creationflags=CREATE_NO_WINDOW, timeout=900, check=False,
+    )
+    out = (proc.stdout or b"").decode("ascii", "ignore").strip()
+    if proc.returncode != 0 and not out:
+        err = (proc.stderr or b"").decode("utf-8", "ignore").strip() or f"退出码 {proc.returncode}"
+        raise RuntimeError(f"打开「选择文件夹」对话框失败：{err[:200]}")
+    if not out:
+        return ""
+    try:
+        return base64.b64decode(out).decode("utf-8", "replace")
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def _safe_filename_part(text: str) -> str:
@@ -2719,6 +2822,400 @@ def cleanup_old_save_backups(backup_root: Path, keep_days: float, now: Optional[
     return removed
 
 
+WAKE_TASK_NAME = "CrossChatWakeTimer"
+# 电源选项里「睡眠 → 允许唤醒定时器」的固定 GUID（SUB_SLEEP / RTCWAKE）
+_POWER_SUB_SLEEP = "238c9fa8-0aad-41ed-83f4-97be242c8f20"
+_POWER_WAKE_TIMERS = "bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d"
+
+
+def _run_wake_hold(seconds: int) -> int:
+    """--wake-hold 专用极简模式：被 Windows 任务计划程序唤醒后调用，只把系统保持清醒一小段时间，
+    让常驻的 CrossChat 完成到点的清野 / 存档，然后退出，系统随后照常回到睡眠。"""
+    hold = max(1, min(int(seconds or 0), 900))
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            k32 = ctypes.windll.kernel32
+            k32.SetThreadExecutionState.argtypes = [ctypes.c_uint32]
+            k32.SetThreadExecutionState.restype = ctypes.c_uint32
+            k32.SetThreadExecutionState(0x80000000 | 0x00000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+            try:
+                time.sleep(hold)
+            finally:
+                k32.SetThreadExecutionState(0x80000000)  # ES_CONTINUOUS：释放
+            return 0
+        except Exception:  # noqa: BLE001
+            pass
+    time.sleep(min(hold, 5))
+    return 0
+
+
+def _wake_launch_command() -> Tuple[str, str]:
+    """返回任务计划里唤醒时执行的命令与参数（打包后直接是 CrossChat.exe；源码运行是 python bot.py）。"""
+    if FROZEN:
+        return sys.executable, "--wake-hold 120"
+    return sys.executable, f'"{Path(__file__).resolve()}" --wake-hold 120'
+
+
+def build_wake_task_xml(command: str, arguments: str, daily_times: Optional[List[str]] = None,
+                        interval_minutes: Optional[int] = None, now_ts: Optional[float] = None) -> str:
+    """生成 Windows 任务计划程序 XML：触发时 WakeToRun=true（唤醒睡眠中的电脑）并运行 --wake-hold。"""
+    from xml.sax.saxutils import escape as _xe
+
+    now = dt.datetime.fromtimestamp(now_ts if now_ts is not None else time.time())
+    user = ((os.environ.get("USERDOMAIN", "") or "") + "\\" + (os.environ.get("USERNAME", "") or "")).strip("\\")
+    if not user:
+        user = os.environ.get("USERNAME", "") or "SYSTEM"
+    triggers: List[str] = []
+    if interval_minutes:
+        step = max(1, min(10080, int(interval_minutes)))
+        start = now + dt.timedelta(minutes=step)
+        triggers.append(
+            "    <TimeTrigger>\n"
+            f"      <StartBoundary>{start.strftime('%Y-%m-%dT%H:%M:%S')}</StartBoundary>\n"
+            "      <Enabled>true</Enabled>\n"
+            "      <Repetition>\n"
+            f"        <Interval>PT{step}M</Interval>\n"
+            "        <StopAtDurationEnd>false</StopAtDurationEnd>\n"
+            "      </Repetition>\n"
+            "    </TimeTrigger>"
+        )
+    else:
+        seen = set()
+        for t in (daily_times or []):
+            try:
+                h, m = (int(x) for x in str(t).split(":")[:2])
+                if not (0 <= h <= 23 and 0 <= m <= 59) or (h, m) in seen:
+                    continue
+                seen.add((h, m))
+            except (TypeError, ValueError):
+                continue
+            start = now.replace(hour=h, minute=m, second=0, microsecond=0)
+            if start <= now:
+                start += dt.timedelta(days=1)
+            triggers.append(
+                "    <CalendarTrigger>\n"
+                f"      <StartBoundary>{start.strftime('%Y-%m-%dT%H:%M:%S')}</StartBoundary>\n"
+                "      <Enabled>true</Enabled>\n"
+                "      <ScheduleByDay>\n"
+                "        <DaysInterval>1</DaysInterval>\n"
+                "      </ScheduleByDay>\n"
+                "    </CalendarTrigger>"
+            )
+    if not triggers:
+        raise ValueError("没有可用的唤醒触发时间（请检查每日时刻 / 间隔分钟数）")
+    xml = (
+        '<?xml version="1.0" encoding="UTF-16"?>\n'
+        '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">\n'
+        "  <RegistrationInfo>\n"
+        "    <Author>CrossChat</Author>\n"
+        "    <Description>CrossChat 定时清野/存档：到点自动唤醒电脑执行任务（由程序自动维护，请勿手动修改）</Description>\n"
+        "  </RegistrationInfo>\n"
+        "  <Triggers>\n"
+        + "\n".join(triggers) + "\n"
+        "  </Triggers>\n"
+        "  <Principals>\n"
+        '    <Principal id="Author">\n'
+        f"      <UserId>{_xe(user)}</UserId>\n"
+        "      <LogonType>InteractiveToken</LogonType>\n"
+        "      <RunLevel>LeastPrivilege</RunLevel>\n"
+        "    </Principal>\n"
+        "  </Principals>\n"
+        "  <Settings>\n"
+        "    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\n"
+        "    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\n"
+        "    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\n"
+        "    <AllowHardTerminate>true</AllowHardTerminate>\n"
+        "    <StartWhenAvailable>false</StartWhenAvailable>\n"
+        "    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>\n"
+        "    <IdleSettings>\n"
+        "      <StopOnIdleEnd>false</StopOnIdleEnd>\n"
+        "      <RestartOnIdle>false</RestartOnIdle>\n"
+        "    </IdleSettings>\n"
+        "    <AllowStartOnDemand>true</AllowStartOnDemand>\n"
+        "    <Enabled>true</Enabled>\n"
+        "    <Hidden>false</Hidden>\n"
+        "    <RunOnlyIfIdle>false</RunOnlyIfIdle>\n"
+        "    <DisallowStartOnRemoteAppSession>false</DisallowStartOnRemoteAppSession>\n"
+        "    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>\n"
+        "    <WakeToRun>true</WakeToRun>\n"
+        "    <ExecutionTimeLimit>PT5M</ExecutionTimeLimit>\n"
+        "    <Priority>7</Priority>\n"
+        "  </Settings>\n"
+        '  <Actions Context="Author">\n'
+        "    <Exec>\n"
+        f"      <Command>{_xe(command)}</Command>\n"
+        f"      <Arguments>{_xe(arguments)}</Arguments>\n"
+        "    </Exec>\n"
+        "  </Actions>\n"
+        "</Task>\n"
+    )
+    return xml
+
+
+class WakeTaskManager:
+    """通过 Windows 任务计划程序维护「到点自动唤醒电脑」任务（WakeToRun）。
+
+    启用定时任务（清野/存档任一）且 tasks.wake_computer=true 时：生成任务 XML 并注册为当前用户任务
+    CrossChatWakeTimer（每日各时刻、或间隔模式按间隔重复），任务带 WakeToRun=true：
+    到点由 Windows 唤醒睡眠/休眠中的电脑并执行 `CrossChat.exe --wake-hold 120`（把系统保持清醒约 2 分钟），
+    常驻的 CrossChat 调度循环在唤醒后 1 秒内检测到到点并执行清野/存档；随后该小进程退出，电脑可照常继续睡眠。
+    关闭定时任务 / 关闭 wake_computer / 程序正常退出时删除该任务，不留孤儿唤醒。
+    不需要管理员权限（当前用户任务、LeastPrivilege）。非 Windows 平台为空操作。
+    """
+
+    def __init__(self, bridge: "Bridge"):
+        self.bridge = bridge
+        import threading
+
+        self._lock = threading.Lock()
+        self.registered = False
+        self.last_ok = False
+        self.last_message = "尚未同步唤醒任务"
+        self.last_action = ""
+        self.last_time = 0.0
+        self.triggers_desc = ""
+        self.wake_timers_ac: Optional[int] = None
+
+    @staticmethod
+    def _run(cmd: List[str], timeout: float = 25.0) -> Tuple[int, str]:
+        try:
+            cp = subprocess.run(cmd, capture_output=True, timeout=timeout,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except Exception as exc:  # noqa: BLE001
+            return -1, str(exc)
+        raw = (cp.stdout or b"") + b"\n" + (cp.stderr or b"")
+        try:
+            text = raw.decode("mbcs", "replace")
+        except Exception:  # noqa: BLE001
+            text = raw.decode("utf-8", "replace")
+        return int(cp.returncode or 0), text.strip()
+
+    def _query_wake_timers_ac(self) -> Optional[int]:
+        """读取当前电源计划的「允许唤醒定时器（交流电源）」索引：0=禁用 1=启用 2=仅重要唤醒计时器；读不到返回 None。"""
+        rc, out = self._run(["powercfg", "/q", "SCHEME_CURRENT", _POWER_SUB_SLEEP, _POWER_WAKE_TIMERS], timeout=10.0)
+        if rc != 0 or not out:
+            return None
+        for line in out.splitlines():
+            low = line.lower()
+            if "0x" not in low:
+                continue
+            if "交流" in line or " ac " in f" {low} " or "a.c." in low:
+                m = re.search(r"0x([0-9a-f]+)", low)
+                if m:
+                    try:
+                        return int(m.group(1), 16)
+                    except ValueError:
+                        return None
+        return None
+
+    def sync(self) -> Dict[str, Any]:
+        """按当前配置创建 / 删除唤醒任务（阻塞调用，请放到线程里执行）。"""
+        with self._lock:
+            if os.name != "nt":
+                self.registered = False
+                self.last_ok = False
+                self.last_message = "仅 Windows 支持到点自动唤醒电脑"
+                return self.status()
+            if os.environ.get("CROSSCHAT_DISABLE_WAKE_TASK") == "1":
+                # 自动化测试 / 调试时禁止改动真实系统的计划任务
+                self.registered = False
+                self.last_ok = True
+                self.last_message = "已跳过唤醒任务（CROSSCHAT_DISABLE_WAKE_TASK=1）"
+                return self.status()
+            tk = self.bridge.config.get("tasks") or {}
+            want = bool(tk.get("wake_computer", True)) and bool(tk.get("wipe_enabled") or tk.get("save_enabled"))
+            self.wake_timers_ac = self._query_wake_timers_ac()
+            self.last_time = time.time()
+            if not want:
+                rc, _out = self._run(["schtasks", "/Delete", "/TN", WAKE_TASK_NAME, "/F"])
+                self.registered = False
+                self.last_ok = True
+                self.last_action = "deleted" if rc == 0 else "none"
+                self.last_message = "未注册唤醒任务（未启用定时任务，或关闭了「到点自动唤醒电脑」）"
+                self.triggers_desc = ""
+                return self.status()
+            try:
+                cmd, args = _wake_launch_command()
+                mode = str(tk.get("mode") or "daily")
+                if mode == "interval":
+                    interval = max(1, int(tk.get("interval_minutes") or 60))
+                    xml = build_wake_task_xml(cmd, args, interval_minutes=interval)
+                    desc = f"每 {interval} 分钟"
+                else:
+                    times = list(tk.get("daily_times") or ["04:00"])
+                    xml = build_wake_task_xml(cmd, args, daily_times=times)
+                    desc = "每日 " + "、".join(str(x) for x in times)
+            except Exception as exc:  # noqa: BLE001
+                self.registered = False
+                self.last_ok = False
+                self.last_message = f"生成唤醒任务失败：{exc}"
+                log.warning("[自动唤醒] %s", self.last_message)
+                return self.status()
+            xml_path = self.bridge.config_path.parent / "_wake_task.xml"
+            try:
+                xml_path.write_bytes(xml.encode("utf-16"))
+            except OSError as exc:
+                self.registered = False
+                self.last_ok = False
+                self.last_message = f"写入唤醒任务文件失败：{exc}"
+                log.warning("[自动唤醒] %s", self.last_message)
+                return self.status()
+            rc, out = self._run(["schtasks", "/Create", "/TN", WAKE_TASK_NAME, "/XML", str(xml_path), "/F"])
+            if rc == 0:
+                self.registered = True
+                self.last_ok = True
+                self.last_action = "created"
+                self.triggers_desc = desc
+                self.last_message = f"已注册 Windows 唤醒任务：{desc} 自动唤醒电脑（任务计划程序 → {WAKE_TASK_NAME}）"
+                log.info("[自动唤醒] %s", self.last_message)
+            else:
+                self.registered = False
+                self.last_ok = False
+                self.last_action = "failed"
+                self.last_message = (
+                    f"注册 Windows 唤醒任务失败：{(out or '').replace(chr(10), ' ')[:220]}"
+                    f"（可右键以管理员身份运行 cmd 手动导入：schtasks /Create /TN {WAKE_TASK_NAME} /XML \"{xml_path}\" /F）"
+                )
+                log.warning("[自动唤醒] %s", self.last_message)
+            return self.status()
+
+    def remove(self) -> None:
+        """程序正常退出时移除唤醒任务，避免没人执行任务却把电脑叫醒。"""
+        if os.name != "nt":
+            return
+        if os.environ.get("CROSSCHAT_DISABLE_WAKE_TASK") == "1":
+            return
+        try:
+            with self._lock:
+                self._run(["schtasks", "/Delete", "/TN", WAKE_TASK_NAME, "/F"], timeout=15.0)
+                self.registered = False
+                self.last_ok = True
+                self.last_action = "deleted"
+                self.last_message = "程序已退出：已移除 Windows 唤醒任务"
+                self.last_time = time.time()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def status(self) -> Dict[str, Any]:
+        return {
+            "supported": os.name == "nt",
+            "registered": bool(self.registered),
+            "ok": bool(self.last_ok),
+            "message": self.last_message,
+            "action": self.last_action,
+            "triggers": self.triggers_desc,
+            "task_name": WAKE_TASK_NAME,
+            "wake_timers_ac": self.wake_timers_ac,
+            "wake_timers_disabled": self.wake_timers_ac == 0,
+            "time_text": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.last_time)) if self.last_time else "",
+        }
+
+
+class SleepBlocker:
+    """阻止 Windows「空闲自动睡眠」（SetThreadExecutionState 的 ES_SYSTEM_REQUIRED）。
+
+    为什么需要：电脑一睡眠，进程里所有 asyncio 定时循环（定时清野 / 定时存档 / 更新检测等）都会暂停；
+    在服务器上 24 小时挂机时应当保持系统清醒，任务才会准点执行。
+    注意：
+      - 只阻止「无人操作一段时间后系统自动睡眠」，不会阻止用户手动睡眠 / 合盖策略 / 关屏；
+      - 该状态按线程生效，所以在一个常驻后台线程里设置并保持；
+      - 非 Windows 平台只是空操作。
+    """
+
+    ES_CONTINUOUS = 0x80000000
+    ES_SYSTEM_REQUIRED = 0x00000001
+
+    def __init__(self, enabled_getter):
+        self._enabled_getter = enabled_getter
+        self._thread: Optional[Any] = None
+        self._stop = None
+        self._wake_evt = None
+        self._active = False
+
+    @property
+    def active(self) -> bool:
+        return self._active
+
+    def start(self) -> None:
+        if self._thread is not None and self._thread.is_alive():
+            return
+        import threading
+
+        self._stop = threading.Event()
+        self._wake_evt = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="sleep-blocker", daemon=True)
+        self._thread.start()
+
+    def poke(self) -> None:
+        """配置变更后立即让后台线程按新开关重设一次。"""
+        evt = self._wake_evt
+        if evt is not None:
+            evt.set()
+
+    def stop(self) -> None:
+        if self._stop is not None:
+            self._stop.set()
+        self.poke()
+        th = self._thread
+        if th is not None and th.is_alive():
+            th.join(timeout=2.0)
+        self._thread = None
+        self._active = False
+
+    def _run(self) -> None:
+        k32 = None
+        if os.name == "nt":
+            try:
+                import ctypes
+
+                k32 = ctypes.windll.kernel32
+                k32.SetThreadExecutionState.argtypes = [ctypes.c_uint32]
+                k32.SetThreadExecutionState.restype = ctypes.c_uint32
+            except Exception:  # noqa: BLE001
+                k32 = None
+        last_want: Optional[bool] = None
+        while self._stop is not None and not self._stop.is_set():
+            try:
+                want = bool(self._enabled_getter()) if k32 is not None else False
+            except Exception:  # noqa: BLE001
+                want = False
+            if want:
+                # 周期重设一次，防止某些电源策略/驱动把状态清掉
+                try:
+                    ok = k32.SetThreadExecutionState(self.ES_CONTINUOUS | self.ES_SYSTEM_REQUIRED)
+                    self._active = bool(ok)
+                except Exception:  # noqa: BLE001
+                    self._active = False
+                if last_want is not True:
+                    log.info("[防睡眠] 已开启：程序运行期间阻止 Windows 自动空闲睡眠")
+            else:
+                if last_want is not False:
+                    try:
+                        if k32 is not None:
+                            k32.SetThreadExecutionState(self.ES_CONTINUOUS)
+                    except Exception:  # noqa: BLE001
+                        pass
+                    self._active = False
+                    if last_want is True:
+                        log.info("[防睡眠] 已关闭：不再阻止 Windows 自动睡眠")
+            last_want = want
+            evt = self._wake_evt
+            stop = self._stop
+            if evt is not None and stop is not None:
+                evt.wait(30.0 if want else 2.0)
+                evt.clear()
+                if stop.is_set():
+                    break
+        if k32 is not None:
+            try:
+                k32.SetThreadExecutionState(self.ES_CONTINUOUS)
+            except Exception:  # noqa: BLE001
+                pass
+        self._active = False
+
+
 class TasksScheduler:
     def __init__(self, bridge: "Bridge"):
         self.bridge = bridge
@@ -2728,6 +3225,11 @@ class TasksScheduler:
         self._cycle = 0
         self._announced: set = set()
         self.last_result: Optional[Dict[str, Any]] = None
+        # 最近一次「清理野生龙」和「存档」的结果分别保留（清野+存档同时开时，存档结果不会把清野结果覆盖掉）
+        self.last_results: Dict[str, Dict[str, Any]] = {}
+        # 最近一次因电脑睡眠 / 程序没运行而错过宽限期、被跳过的计划（面板显示 + 日志 + 可选 QQ 提醒）
+        self.last_skipped: Optional[Dict[str, Any]] = None
+        self._running = False
 
     def start(self) -> None:
         if self._task is None or self._task.done():
@@ -2831,15 +3333,82 @@ class TasksScheduler:
                                     )
                                     self.bridge.log_event("task", f"{'清理野生龙' if kind == 'wipe' else '存档'}倒计时公告（还有 {mi} 分钟）: {text}")
                 if now >= self._next_run - 0.1:
-                    for kind, flag in (("wipe", "wipe_enabled"), ("save", "save_enabled")):
-                        if tk.get(flag):
-                            await self.bridge.run_task_action(kind, scheduled=True)
-                    self._advance(tk)
+                    due_labels = []
+                    if tk.get("wipe_enabled"):
+                        due_labels.append("清理野生龙")
+                    if tk.get("save_enabled"):
+                        due_labels.append("存档")
+                    late = time.time() - self._next_run
+                    grace = max(1, min(1440, int(tk.get("missed_grace_minutes") or 15))) * 60.0
+                    if due_labels and late > grace:
+                        # 错过太多（通常是电脑睡眠 / 休眠，或程序当时没运行）：直接跳过本次，不补跑，
+                        # 避免中午唤醒时突然清龙；记录日志并按需发 QQ 提醒，然后顺延到下一个计划时间。
+                        plan_ts = self._next_run
+                        plan_text = time.strftime("%Y-%m-%d %H:%M", time.localtime(plan_ts))
+                        late_min = int(late // 60)
+                        grace_min = int(grace // 60)
+                        self._advance(tk)
+                        nxt = self._next_run
+                        next_text = time.strftime("%Y-%m-%d %H:%M", time.localtime(nxt)) if nxt else ""
+                        skip = {
+                            "time": int(time.time()),
+                            "time_text": time.strftime("%Y-%m-%d %H:%M:%S"),
+                            "plan": plan_text, "late_minutes": late_min,
+                            "grace_minutes": grace_min, "labels": list(due_labels),
+                            "next_run_text": next_text,
+                        }
+                        self.last_skipped = skip
+                        msg = (f"定时任务已错过：计划 {plan_text} 的{'、'.join(due_labels)}"
+                               f"晚了 {late_min} 分钟（超过宽限期 {grace_min} 分钟，可能电脑睡眠或程序未运行），"
+                               f"本次已跳过不补跑，下次执行：{next_text}")
+                        self.bridge.log_event("warn", msg)
+                        await self._notify_skipped(tk, skip)
+                        continue
+                    if due_labels:
+                        self.bridge.log_event("task", f"定时任务到点：开始执行{'、'.join(due_labels)}")
+                    cycle0 = self._cycle
+                    self._running = True
+                    try:
+                        for kind, flag in (("wipe", "wipe_enabled"), ("save", "save_enabled")):
+                            if tk.get(flag):
+                                await self.bridge.run_task_action(kind, scheduled=True)
+                    finally:
+                        self._running = False
+                        # 执行期间若用户在面板保存并改过定时设置（_reset 会 +1 cycle），不要用旧配置覆盖新的下次执行时间
+                        if self._cycle == cycle0:
+                            self._advance(tk)
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001
                 log.exception("定时任务调度出错")
                 await asyncio.sleep(2.0)
+
+    async def _notify_skipped(self, tk: Dict[str, Any], skip: Dict[str, Any]) -> None:
+        """错过的定时任务是否发 QQ 群提醒（沿用 tasks.notify_qq 开关与 templates.task_missed）。"""
+        if not tk.get("notify_qq", True):
+            return
+        try:
+            render = getattr(self.bridge, "render", None)
+            send_group = getattr(self.bridge, "send_group", None)
+            if not callable(render) or not callable(send_group):
+                return
+            text = render(
+                "task_missed",
+                labels="、".join(skip.get("labels") or []),
+                time=skip.get("plan") or "",
+                late_minutes=skip.get("late_minutes") or 0,
+                grace_minutes=skip.get("grace_minutes") or 0,
+                next=skip.get("next_run_text") or "",
+                **{"计划": skip.get("plan") or ""},
+            )
+            text = str(text or "").strip()
+            if not text:
+                return
+            sent = await send_group(text)
+            if sent:
+                self.bridge.log_event("task", f"已发送定时任务错过 QQ 提醒：{text}")
+        except Exception:  # noqa: BLE001
+            log.warning("发送定时任务错过提醒失败", exc_info=True)
 
     def status(self) -> Dict[str, Any]:
         tk = self.bridge.config.get("tasks") or {}
@@ -2847,11 +3416,19 @@ class TasksScheduler:
         nxt = self._next_run
         if nxt is not None and nxt < now - 5:
             nxt = None
+        last_results: Dict[str, Any] = {}
+        for k in ("wipe", "save"):
+            if self.last_results.get(k):
+                last_results[k] = self.last_results[k]
         return {
             "next_run": nxt,
             "next_run_text": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(nxt)) if nxt else "",
             "seconds_left": max(0, int(nxt - now)) if nxt else 0,
+            "running": bool(self._running),
             "last_result": self.last_result,
+            "last_results": last_results,
+            "last_skipped": self.last_skipped,
+            "missed_grace_minutes": max(1, min(1440, int(tk.get("missed_grace_minutes") or 15))),
         }
 
 
@@ -8130,6 +8707,10 @@ class Bridge:
             self._ark_maps_error = str(exc)
         self.players = PlayerStore(config_path.parent / "player_bindings.json")
         self.tasks = TasksScheduler(self)
+        self.sleep_blocker = SleepBlocker(
+            lambda: bool((self.config.get("runtime") or {}).get("prevent_sleep", False))
+        )
+        self.wake_task = WakeTaskManager(self)
         self.plugin_deployer = PluginDeployer(self)
         self.auto_start = AutoStartMonitor(self)
         self.ark_update = ArkUpdateWatcher(self)
@@ -8157,6 +8738,11 @@ class Bridge:
         self.session = aiohttp.ClientSession()
         self.onebot.start()
         self.tasks.start()
+        self.sleep_blocker.start()
+        try:
+            await asyncio.to_thread(self.wake_task.sync)
+        except Exception:  # noqa: BLE001
+            log.exception("同步 Windows 唤醒任务失败")
         self.auto_start.start()
         self.ark_update.start()
         self.hanhua_update.start()
@@ -8167,6 +8753,14 @@ class Bridge:
         self.updater.start()
 
     async def close(self) -> None:
+        try:
+            await asyncio.to_thread(self.wake_task.remove)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            self.sleep_blocker.stop()
+        except Exception:  # noqa: BLE001
+            pass
         try:
             await self.ark_update.stop()
         except Exception:  # noqa: BLE001
@@ -8584,8 +9178,13 @@ class Bridge:
                 return entry
         return {"name": map_name, "rcon_host": "", "rcon_port": 0, "rcon_password": ""}
 
-    def _save_backup_sources(self, entry: Dict[str, Any]) -> Tuple[Optional[Path], List[Path]]:
-        """返回 (实例目录或 None, 该实例 ShooterGame\\Saved\\SavedArks 下的 .ark 文件列表)。"""
+    def _save_backup_sources(self, entry: Dict[str, Any]) -> Tuple[Optional[Path], List[Path], int]:
+        """返回 (实例目录或 None, 要备份的当前主存档（只 1 个）, 被跳过的游戏历史备份快照数)。
+
+        只复制该实例 ShooterGame\\Saved\\SavedArks 里的**当前主存档**（如 Aberration_WP.ark）1 份，
+        不会复制 ARK 自己定时轮转出来的历史备份（*_DD.MM.YYYY_HH.MM.SS.ark / *_YYYYMMDD-HHMMSS.ark）；
+        同目录若有多张图的主存档，取刚被 SaveWorld 写入（修改时间最新）的那个。这样每次 SaveWorld 只多出 1 份这个时间点的存档。
+        """
         name = str(entry.get("name") or "")
         root = str(self.config.get("servers_root") or "")
         inst_dir = _instance_dir_from_log(resolve_map_log(entry, root))
@@ -8594,43 +9193,63 @@ class Bridge:
             if cand.is_dir():
                 inst_dir = str(cand)
         if not inst_dir:
-            return None, []
+            return None, [], 0
         saved = Path(inst_dir) / "ShooterGame" / "Saved" / "SavedArks"
-        srcs: List[Path] = []
+        top: List[Path] = []
         if saved.is_dir():
             try:
-                srcs = sorted(p for p in saved.rglob("*.ark") if p.is_file())
+                top = [p for p in saved.rglob("*.ark") if p.is_file()]
             except OSError:
-                srcs = []
-        return Path(inst_dir), srcs
+                top = []
+        live = [p for p in top if not RE_ARK_WORLD_SNAPSHOT.match(p.stem)]
+        skipped = max(0, len(top) - len(live))
+        if not live:
+            return Path(inst_dir), [], skipped
+        # 优先 *_WP.ark（ASA 当前主存档的命名）；同目录若有多张图的主存档，取刚被 SaveWorld 写入的最新那个
+        wp = [p for p in live if p.stem.upper().endswith("_WP")]
+        pool = wp or live
+
+        def _mtime(p: Path) -> float:
+            try:
+                return p.stat().st_mtime
+            except OSError:
+                return 0.0
+
+        pool.sort(key=_mtime, reverse=True)
+        return Path(inst_dir), [pool[0]], skipped
 
     async def backup_save_files(self, entry: Dict[str, Any], display: str = "") -> Dict[str, Any]:
-        """按 save_backup 配置把该地图实例的存档 .ark 复制到用户指定目录（<dir>\\CrossChatAutoSaves\\<地图>\\...）。
+        """按 save_backup 配置把该地图当前的 .ark 主存档（1 份）复制到 <dir>\\CrossChatAutoSaves\\<地图>\\...
         若开启自动删除：只清理本程序在该目录里创建的过期自动备份（CrossChat_*_YYYYMMDD-HHMMSS.ark）。"""
         sb = self.config.get("save_backup") or {}
         name = str(entry.get("name") or "")
         res: Dict[str, Any] = {"enabled": bool(sb.get("enabled")), "ok": True, "copied": [],
-                               "removed": [], "dest_dir": "", "message": ""}
+                               "removed": [], "skipped": 0, "dest_dir": "", "message": ""}
         if not res["enabled"]:
             res["message"] = "未启用存档备份"
             return res
         dest_base = str(sb.get("dir") or "").strip()
         if not dest_base:
             res["ok"] = False
-            res["message"] = "已启用存档备份，但没填备份目录（save_backup.dir）"
+            res["message"] = "已启用存档备份，但还没选择备份文件夹（save_backup.dir）"
             return res
         if not os.path.isabs(dest_base):
             res["ok"] = False
             res["message"] = "备份目录要填完整绝对路径（如 D:\\CrossChatBackups）"
             return res
-        inst_dir, srcs = self._save_backup_sources(entry)
+        inst_dir, srcs, skipped = self._save_backup_sources(entry)
+        res["skipped"] = skipped
         if inst_dir is None:
             res["ok"] = False
             res["message"] = "找不到该地图的实例目录（请检查该图日志路径或「服务器实例根目录」）"
             return res
         if not srcs:
             res["ok"] = False
-            res["message"] = f"没找到存档文件：{inst_dir}\\ShooterGame\\Saved\\SavedArks\\*.ark"
+            if skipped > 0:
+                res["message"] = (f"SavedArks 里只找到 {skipped} 个游戏历史备份快照，没有找到当前主存档（*.ark）："
+                                  f"{inst_dir}\\ShooterGame\\Saved\\SavedArks")
+            else:
+                res["message"] = f"没找到存档文件：{inst_dir}\\ShooterGame\\Saved\\SavedArks\\*.ark"
             return res
         backup_root = Path(dest_base) / SAVE_BACKUP_SUBDIR
         map_dir = backup_root / _safe_filename_part(name)
@@ -8658,7 +9277,8 @@ class Bridge:
         res["dest_dir"] = str(map_dir)
         parts: List[str] = []
         if res["copied"]:
-            parts.append(f"已备份 {len(res['copied'])} 个存档文件 → {map_dir}")
+            skip_txt = f"（已跳过游戏自带的 {skipped} 个历史备份快照）" if skipped > 0 else ""
+            parts.append(f"已备份 {len(res['copied'])} 个当前存档文件{skip_txt} → {map_dir}")
         if sb.get("auto_delete_enabled"):
             keep_days = float(sb.get("keep_days") or 7)
             removed = await asyncio.to_thread(cleanup_old_save_backups, backup_root, keep_days)
@@ -8745,7 +9365,50 @@ class Bridge:
         head = f"{label}完成：成功 {len(ok_items)} 张，失败 {len(bad_items)} 张"
         result["summary"] = head
         self.tasks.last_result = result
+        self.tasks.last_results[kind] = result
+        if kind == "wipe":
+            await self._notify_wipe_result(result)
         return result
+
+    async def _notify_wipe_result(self, result: Dict[str, Any]) -> None:
+        """清理野生龙执行完成后按结果发 QQ 群提醒（由 tasks.notify_qq 控制，默认开）。
+
+        规则：目标地图全部成功且多于 1 张 → 「所有服务器清理野生龙成功」；
+        单张地图成功 → 「{地图显示名}清理野生龙成功」；部分/全部失败 → 说明成功与失败的地图。
+        一次清理调用内会等所有目标地图的 RCON 结果都回来再合并成一条消息，不会每张图各发一条。
+        """
+        tk = self.config.get("tasks") or {}
+        if not tk.get("notify_qq", True):
+            return
+        items = result.get("results") or []
+        if not items:
+            return
+        ok_items = [r for r in items if r.get("ok")]
+        bad_items = [r for r in items if not r.get("ok")]
+
+        def _disp(r: Dict[str, Any]) -> str:
+            return str(r.get("display") or r.get("map") or "未知地图")
+
+        ok_maps = "、".join(_disp(r) for r in ok_items)
+        bad_maps = "、".join(_disp(r) for r in bad_items)
+        if not bad_items:
+            if len(ok_items) == 1:
+                text = self.render("wipe_done_one", map=ok_maps, map_name=str(ok_items[0].get("map") or ""),
+                                   count=1, maps=ok_maps)
+            else:
+                text = self.render("wipe_done_all", map=ok_maps, count=len(ok_items), maps=ok_maps)
+        elif ok_items:
+            text = self.render("wipe_done_partial", ok=len(ok_items), failed=len(bad_items),
+                               total=len(items), failed_maps=bad_maps, maps=ok_maps)
+        else:
+            text = self.render("wipe_done_failed", ok=0, failed=len(bad_items), total=len(items),
+                               failed_maps=bad_maps, maps="")
+        text = str(text or "").strip()
+        if not text:
+            return
+        sent = await self.send_group(text)
+        if sent:
+            self.log_event("task", f"已发送清理野生龙 QQ 提醒：{text}")
 
     # ---------------- 插件侧 ----------------
 
@@ -9408,6 +10071,14 @@ class Bridge:
         except Exception:  # noqa: BLE001
             pass
         try:
+            self.sleep_blocker.poke()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            await asyncio.to_thread(self.wake_task.sync)
+        except Exception:  # noqa: BLE001
+            log.exception("同步 Windows 唤醒任务失败")
+        try:
             self.ark_update.wake()
         except Exception:  # noqa: BLE001
             pass
@@ -9595,6 +10266,12 @@ class Bridge:
             },
             "maps": maps_view,
             "tasks": tasks,
+            "runtime": {
+                "prevent_sleep": bool((self.config.get("runtime") or {}).get("prevent_sleep", False)),
+                "sleep_blocked": bool(getattr(self.sleep_blocker, "active", False)),
+                "wake_task": self.wake_task.status(),
+                "platform": os.name,
+            },
             "auto_start": auto_start,
             "ark_update": ark_update,
             "hanhua_update": self.hanhua_update.status(),
@@ -9799,6 +10476,7 @@ class Bridge:
         app.router.add_get("/api/logs", self._handle_logs)
         app.router.add_get("/api/logs/download", self._handle_logs_download)
         app.router.add_post("/api/tasks/run", self._handle_task_run)
+        app.router.add_post("/api/pick_folder", self._handle_pick_folder)
         app.router.add_post("/api/auto_start/check", self._handle_auto_start_check)
         app.router.add_post("/api/ark_update/check", self._handle_ark_update_check)
         app.router.add_post("/api/ark_update/test_notify", self._handle_ark_update_test_notify)
@@ -10057,6 +10735,29 @@ class Bridge:
         })
 
     # ---------------- 定时任务接口 ----------------
+
+    async def _handle_pick_folder(self, request: web.Request) -> web.StreamResponse:
+        """弹出系统「选择文件夹」对话框（在运行本程序的电脑上），返回用户选中的绝对路径。
+        请求体可带 {"initial": 已有路径, "title": 对话框标题}。用户取消返回 {"ok": false, "cancelled": true}。"""
+        if not self._authorized(request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        body = await self._read_json_body(request)
+        initial = str(body.get("initial") or "").strip()
+        title = str(body.get("title") or "选择文件夹").strip() or "选择文件夹"
+        if getattr(self, "_pick_folder_busy", False):
+            return web.json_response({"ok": False, "error": "已经打开了一个「选择文件夹」对话框，请先在上面选择或取消",
+                                      "busy": True}, status=409)
+        self._pick_folder_busy = True
+        try:
+            path = await asyncio.to_thread(pick_folder_dialog, initial, title)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("弹出「选择文件夹」对话框失败: %s", exc)
+            return web.json_response({"ok": False, "error": str(exc)})
+        finally:
+            self._pick_folder_busy = False
+        if not path:
+            return web.json_response({"ok": False, "cancelled": True})
+        return web.json_response({"ok": True, "path": path})
 
     async def _handle_task_run(self, request: web.Request) -> web.StreamResponse:
         if not self._authorized(request):
@@ -10679,7 +11380,12 @@ def main() -> None:
     parser.add_argument("--open", action="store_true", default=FROZEN, help="启动后自动用浏览器打开管理面板（start_bot.bat / exe 默认带上）")
     parser.add_argument("--no-open", dest="open", action="store_false", help="启动后不自动打开浏览器")
     parser.add_argument("--apply-update-plan", default="", help=argparse.SUPPRESS)
+    parser.add_argument("--wake-hold", type=int, default=0, help=argparse.SUPPRESS)
     args = parser.parse_args()
+
+    # 被 Windows 任务计划程序唤醒时：只保持系统清醒一小段时间让常驻实例跑完到点任务，然后退出
+    if args.wake_hold > 0:
+        os._exit(_run_wake_hold(args.wake_hold))
 
     # 一键更新独立更新器模式：只执行替换与重启后立即退出，绝不进入正常服务启动流程
     if args.apply_update_plan:

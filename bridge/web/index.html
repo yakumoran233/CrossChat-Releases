@@ -56,6 +56,9 @@
 
   .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 10px; }
   label.f { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--muted); }
+  .dir-pick { display: flex; gap: 6px; align-items: center; }
+  .dir-pick input { flex: 1; min-width: 0; }
+  .dir-pick .btn { flex: none; white-space: nowrap; }
   input[type=text], input[type=password], input[type=number], textarea, select {
     width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line);
     background: var(--input); color: var(--text); font: inherit; outline: none; transition: border-color .15s, box-shadow .15s;
@@ -617,14 +620,22 @@
           <label class="chk"><input type="checkbox" data-path="tasks.wipe_enabled"><span>定时清理野生恐龙（DestroyWildDinos）</span></label>
           <label class="chk"><input type="checkbox" data-path="tasks.save_enabled"><span>定时存档（SaveWorld）</span></label>
           <label class="chk"><input type="checkbox" data-path="tasks.announce"><span>到点前在游戏里发倒计时公告</span></label>
+          <label class="chk"><input type="checkbox" data-path="tasks.notify_qq"><span>清理野生龙完成后发 QQ 群提醒（多图全成功：所有服务器清理野生龙成功；单图：{地图}清理野生龙成功；错过的计划被跳过时也会提醒）</span></label>
+          <label class="chk"><input type="checkbox" data-path="tasks.wake_computer"><span><b>到点自动唤醒电脑</b>（注册 Windows 唤醒计划任务 CrossChatWakeTimer：电脑睡眠时到点自动唤醒并执行清野/存档，执行完系统照常继续睡眠，不需要 24 小时不睡；需系统「允许唤醒定时器」为启用）</span></label>
+          <label class="chk"><input type="checkbox" data-path="runtime.prevent_sleep"><span>（可选，不推荐长期开启）运行期间阻止 Windows 自动睡眠 —— 一般用上面的「到点自动唤醒电脑」就够了；只有系统无法定时唤醒时才勾这个</span></label>
         </div>
         <div class="row">
+          <label class="f">错过宽限期（分钟；电脑睡眠或程序没开导致错过计划，唤醒时比计划晚了超过这个分钟数就<b>直接跳过不补跑</b>，避免中午突然清龙；只晚一点点才会立即执行）
+            <input type="number" min="1" max="1440" data-path="tasks.missed_grace_minutes" data-num="int">
+          </label>
           <label class="f">执行方式
             <select data-path="tasks.mode">
               <option value="daily">每天固定时刻（每日模式）</option>
               <option value="interval">每隔一段时间（间隔模式）</option>
             </select>
           </label>
+        </div>
+        <div class="row">
           <label class="f">每日时刻（24 小时制 HH:MM，多选用英文逗号分隔，每日模式用）
             <input type="text" class="mono" data-path="tasks.daily_times" data-list="comma" placeholder="04:00, 16:00">
           </label>
@@ -653,8 +664,11 @@
             <label class="chk"><input type="checkbox" data-path="save_backup.enabled"><span>存档时把存档文件额外备份到指定目录（复制该实例的 .ark 存档，可用于自行回档）</span></label>
           </div>
           <div class="row">
-            <label class="f">存档备份目录（填完整绝对路径，例如 D:\CrossChatBackups；程序会在里面建 CrossChatAutoSaves 子文件夹）
-              <input type="text" class="mono" data-path="save_backup.dir" placeholder="D:\CrossChatBackups">
+            <label class="f">存档备份目录（点右侧「选择文件夹…」直接选；程序会在里面建 CrossChatAutoSaves 子文件夹）
+              <span class="dir-pick">
+                <input type="text" class="mono" id="save-backup-dir" data-path="save_backup.dir" placeholder="点右侧「选择文件夹…」选择备份位置" readonly title="请点右侧按钮选择文件夹">
+                <button class="btn" id="pick-save-dir" type="button">选择文件夹…</button>
+              </span>
             </label>
             <label class="f">自动删除超过多少天的旧备份（天；只删本程序在 CrossChatAutoSaves 里创建的 CrossChat_*.ark）
               <input type="number" min="1" max="3650" data-path="save_backup.keep_days" data-num="int">
@@ -667,8 +681,10 @@
             <b>不会删除</b>游戏自身的存档（<span class="mono">SavedArks</span> 里的 .ark）、开服器 / ARK Server Manager 的 <span class="mono">*.arkrbf</span> 或其它任何软件的备份文件（名字不符合上述格式的一律不动）。默认关闭。</span>
           </label>
           <div class="small" style="margin-top:6px">
-            备份时机：每次存档（定时存档或点「立即存档」）在 RCON 执行 <span class="mono">SaveWorld</span> 成功后，自动复制该地图实例
-            <span class="mono">ShooterGame\Saved\SavedArks\*.ark</span> 到 <span class="mono">&lt;备份目录&gt;\CrossChatAutoSaves\&lt;地图标识&gt;\</span>。
+            备份时机：每次存档（定时存档或点「立即存档」）在 RCON 执行 <span class="mono">SaveWorld</span> 成功后，只把该地图实例<b>当前的主存档（1 份）</b>
+            如 <span class="mono">ShooterGame\Saved\SavedArks\Aberration_WP.ark</span> 复制到 <span class="mono">&lt;备份目录&gt;\CrossChatAutoSaves\&lt;地图标识&gt;\</span>，
+            文件名形如 <span class="mono">CrossChat_Aberration_WP_YYYYMMDD-HHMMSS.ark</span>。<b>不会</b>再复制游戏自带的历史备份快照（<span class="mono">*_DD.MM.YYYY_HH.MM.SS.ark</span>），
+            所以每次存档只会多出 1 个文件（每张地图）。
             每个 .ark 通常 100MB 以上（随地图变大），开启前请确认备份盘空间充足；游戏自身的 <span class="mono">*.arkrbf</span> 轮转备份不参与复制和删除。
           </div>
         </div>
@@ -893,6 +909,11 @@ const TEMPLATES = [
   ["freeze", "冰冻通知", "{map} · {player} · {dino} · {species} · {level}　（龙名随“生物名称语言”显示）"],
   ["server_started", "开服提醒", "{map} · {server} —— 日志出现「Server has completed startup and is now advertising for join」后发到 QQ 群（默认 [[{map}]] 服务器已开服，可以进服啦）"],
   ["server_stopped", "停服提醒", "{map} · {server} · {reason} —— 自动开服监控（本机检测）发现服务器已停止且没能自动开启时发到 QQ 群"],
+  ["wipe_done_all", "清理野生龙完成（多图全部成功）", "{count} · {maps} —— 目标多张地图全部成功时发到 QQ 群，默认「所有服务器清理野生龙成功」"],
+  ["wipe_done_one", "清理野生龙完成（单张地图成功）", "{map} · {map_name} —— 单张地图成功时发到 QQ 群，默认「{map}清理野生龙成功」"],
+  ["wipe_done_partial", "清理野生龙完成（部分成功）", "{ok} · {failed} · {total} · {failed_maps} —— 有的地图成功、有的失败时发到 QQ 群"],
+  ["wipe_done_failed", "清理野生龙失败（全部失败）", "{failed} · {total} · {failed_maps} —— 全部地图都失败时发到 QQ 群"],
+  ["task_missed", "定时任务已错过（跳过不补跑）", "{labels} · {time} · {late_minutes} · {grace_minutes} · {next} —— 电脑睡眠/程序没开导致到点时没执行，且唤醒时已晚于宽限期时发到 QQ 群（本次跳过，等下一次计划）"],
 ];
 const COLOR_KEYS = ["map", "player", "tribe", "message"];
 const DEFAULT_COLORS = { map: "255,255,0,1", player: "255,255,255,1", tribe: "255,0,0,1", message: "0,128,255,1" };
@@ -1338,18 +1359,50 @@ function renderBindingStatus(list) {
   }).join("");
 }
 
-function renderTasksStatus(t) {
+function renderTasksStatus(t, rt) {
   const el = $("#tasks-status");
   if (!el) return;
   t = t || {};
+  rt = rt || {};
   const parts = [];
-  if (t.next_run_text) {
+  if (t.running) {
+    parts.push(`<div>⏳ <b>正在执行定时任务…</b>（完成后会在这里显示结果）</div>`);
+  } else if (t.next_run_text) {
     parts.push(`<div>⏰ 下次执行：<b>${esc(t.next_run_text)}</b>（约 ${esc(fmtLeft(t.seconds_left || 0))} 后）</div>`);
   } else {
     parts.push(`<div>当前没有启用中的定时任务（勾选上面的「定时清理野生恐龙 / 定时存档」并点底部「保存并应用」后生效）。</div>`);
   }
-  const lr = t.last_result;
-  if (lr) {
+  if (rt.platform === "win") {
+    const wt = rt.wake_task || {};
+    const tasksOn = !!(CONFIG && CONFIG.tasks && (CONFIG.tasks.wipe_enabled || CONFIG.tasks.save_enabled));
+    const wakeOn = !!(CONFIG && CONFIG.tasks && CONFIG.tasks.wake_computer !== false);
+    if (wt.registered) {
+      parts.push(`<div>⏰ 已注册 Windows 唤醒任务：${esc(wt.message || "")}</div>`);
+      if (wt.wake_timers_disabled) {
+        parts.push(`<div>⚠️ 但当前电源计划的「允许唤醒定时器」是<b>禁用</b>，到点不会唤醒电脑：请到「控制面板 → 电源选项 → 更改计划设置 → 更改高级电源设置 → 睡眠 → 允许唤醒定时器」设为「启用」，或用管理员命令行执行：<span class="mono">powercfg /setacvalueindex SCHEME_CURRENT 238c9fa8-0aad-41ed-83f4-97be242c8f20 bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d 1</span></div>`);
+      }
+    } else if (wt.supported && tasksOn && wakeOn) {
+      parts.push(`<div>⚠️ 唤醒任务未注册：${esc(wt.message || "")}</div>`);
+    }
+    if (rt.sleep_blocked) {
+      parts.push(`<div>🛡️ 已开启「运行期间阻止 Windows 自动睡眠」（可选功能）。</div>`);
+    } else if (rt.prevent_sleep) {
+      parts.push(`<div>⏳ 正在启用「阻止 Windows 自动睡眠」…</div>`);
+    }
+  }
+  const sk = t.last_skipped;
+  if (sk) {
+    parts.push(`<div style="margin-top:6px">⏭️ 上次计划 <b>${esc(sk.plan || "")}</b> 的 ${esc((sk.labels || []).join("、"))} 已错过（晚了 ${esc(sk.late_minutes || 0)} 分钟，超过宽限期 ${esc(sk.grace_minutes || 0)} 分钟），本次跳过不补跑；下次 ${esc(sk.next_run_text || "")}</div>`);
+  }
+  // 清野与存档各自最近一次结果都显示（同一时刻既清野又存档时，存档结果不会把清野结果覆盖掉）
+  let results = [];
+  if (t.last_results && Object.keys(t.last_results).length) {
+    results = ["wipe", "save"].map(k => t.last_results[k]).filter(Boolean);
+  } else if (t.last_result) {
+    results = [t.last_result];
+  }
+  results.sort((a, b) => Number(b.time || 0) - Number(a.time || 0));
+  for (const lr of results) {
     const lines = (lr.results || []).map(r => {
       const bk = (r.backup && r.backup.enabled)
         ? `<div class="small" style="margin:2px 0 0 8px">${r.backup.ok ? "💾 " : "⚠️ "}${esc(r.backup.message || "")}</div>`
@@ -1503,7 +1556,7 @@ function updateStatus(state) {
   const bindSig = JSON.stringify(bindings);
   if (bindSig !== lastBindingsState) { lastBindingsState = bindSig; renderBindingStatus(bindings); }
 
-  renderTasksStatus(state.tasks || {});
+  renderTasksStatus(state.tasks || {}, state.runtime || {});
   renderAutoStartStatus(state.auto_start || {});
   renderArkUpdate(state.ark_update || {});
   renderHanhuaUpdate(state.hanhua_update || {});
@@ -2929,10 +2982,40 @@ $("#fill-asm-names").addEventListener("click", () => {
 
 // 定时任务按钮
 $("#tasks-card").addEventListener("click", (e) => {
+  const pickBtn = e.target.closest("#pick-save-dir");
+  if (pickBtn) { pickSaveBackupDir(); return; }
   const btn = e.target.closest("[data-task-run]");
   if (!btn) return;
   runTask(btn.dataset.taskRun);
 });
+
+// 存档备份目录：弹出系统「选择文件夹」对话框（不是手填路径）
+async function pickSaveBackupDir() {
+  const btn = $("#pick-save-dir");
+  const input = $("#save-backup-dir");
+  if (!btn || !input) return;
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "请在弹出的窗口里选择…";
+  try {
+    const res = await api("/api/pick_folder", {
+      method: "POST",
+      body: JSON.stringify({ initial: String(input.value || "").trim(), title: "选择存档备份文件夹" }),
+    });
+    if (res.ok && res.path) {
+      input.value = res.path;
+      markDirty();
+      toast("已选择备份文件夹：" + res.path + "（记得点底部「保存并应用」）");
+    } else if (!res.cancelled) {
+      toast("打开「选择文件夹」对话框失败：" + (res.error || "未知错误"), true);
+    }
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("打开「选择文件夹」对话框失败：" + (e.message || e), true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
 
 // 自动开服监控按钮
 $("#autostart-check-btn").addEventListener("click", checkAutoStartNow);

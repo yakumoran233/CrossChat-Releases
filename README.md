@@ -5,9 +5,8 @@
 > 软件现名「**更好的聊天互通**」，exe 文件名仍为 `CrossChat.exe`，方便直接覆盖旧版。
 > 开源仓库：<https://github.com/yakumoran233/CrossChat-Releases> · 许可证：MIT
 
-## 下载与快速开始（v1.9.0）
+## 下载与快速开始（v1.9.3）
 
-- **简洁版上手教程**：见 [使用说明.md](./使用说明.md)
 - **最新发布页**：<https://github.com/yakumoran233/CrossChat-Releases/releases/latest>
   - `CrossChat-<版本号>.exe`：**精简本体**（约 13.5 MiB，内置 `CrossChat.dll`，单文件免 Python）。
   - `CrossChat-mapdata-<版本号>.zip`：**地图数据包**（约 10.2 MiB，资源分布 / 龙刷新密度图按需下载）。
@@ -46,7 +45,7 @@ python scripts/publish_release.py
 - **CrossChat.dll 面板一键部署（DLL 已内置）**：`CrossChat.exe` 里已打包好用 MSVC x64 + AsaApi 2.11 编译好的 `CrossChat.dll`，不用编译、不用上传。面板「游戏插件 CrossChat.dll 一键部署」带 **「🔍 自动寻找服务器路径」** 按钮：会读取开服器（ARK Server Manager）的 `userconfig.json` / `*.profile`、地图日志路径并浅扫磁盘，自动找出放各实例的文件夹（如 `G:\asmdata\Servers` 或 `D:\asmdata\Servers`）填好并保存；然后自动扫描该目录下所有装了 AsaApi 的实例，点一下就安装，把 `CrossChat.dll`、`CrossChat.dll.arkapi`、`PluginInfo.json` 复制过去，并为每个实例生成独立 `config.json`（已有配置不覆盖）；不装 AsaApi 的实例会跳过并说明。
 - **运行日志**：程序运行日志**始终**写入 `logs\crosschat.log`（单文件 4MB × 4 份自动轮转；启动、插件连接/断开、QQ 连接、识别到的 QQ 号、清野/存档、群内下线、配置错误和未捕获异常都会记进去）。面板底部「运行日志」卡片可查看最近 200~2000 行、每 8 秒自动刷新、一键下载日志文件——服务器上测试报错时把日志发回来就能定位。
 - **QQ 机器人一键部署（支持离线框架包）**：面板顶部「接入 QQ 群」卡片内置大按钮，点一下自动安装并配好 NapCat 本体（约 36MB，**不会下载 QQ**）。**发布压缩包内已附带 `frameworks\NapCat.Shell.zip`（v4.18.42）**：解压后和 `CrossChat.exe` 放在同一目录，点「一键部署 QQ 机器人」会直接用离线包安装（完全不用联网下载）；没有离线包时才自动联网下载。电脑上的 QQ 由用户自己安装（面板会检测电脑里是否已装 QQ，没装就给出官网下载按钮和「我已装好 QQ，继续」），装好后点启动自动写好 OneBot 配置、弹出手机 QQ 扫码二维码，扫码后自动显示「已连接」。不用 QQ 机器人可跳过这步。
-- **双击即用的程序 `CrossChat.exe`**：已打包成单个 Windows 程序（v1.9.0 精简本体约 13.5 MiB，内置 Python、依赖与游戏插件 DLL；地图数据包约 10 MiB 按需一键部署），**不用装 Python、不用敲任何命令**。双击后浏览器自动弹出管理面板，在里面点按钮调参数即可；再次双击只会重新打开面板，不会重复启动；面板右上角有「退出程序」。最新 exe 请到 [Releases](https://github.com/yakumoran233/CrossChat-Releases/releases) 下载，或用 `build_exe.bat` / `scripts/publish_release.py` 自行打包。
+- **双击即用的程序 `CrossChat.exe`**：已打包成单个 Windows 程序（v1.9.3 精简本体约 14 MiB，内置 Python、依赖与游戏插件 DLL；地图数据包约 10 MiB 按需一键部署），**不用装 Python、不用敲任何命令**。双击后浏览器自动弹出管理面板，在里面点按钮调参数即可；再次双击只会重新打开面板，不会重复启动；面板右上角有「退出程序」。最新 exe 请到 [Releases](https://github.com/yakumoran233/CrossChat-Releases/releases) 下载，或用 `build_exe.bat` / `scripts/publish_release.py` 自行打包。
 - **命令行一键部署脚本**：`deploy\deploy_plugin.ps1` 同样可以扫描管理器下所有实例安装插件并合并机器人配置（不想用面板上传 DLL 时可以用它）。
 
 > ⚠️ 交付说明：**`CrossChat.dll`（v1.1.0）已用 GitHub Actions（MSVC x64 + AsaApi 2.11）实际编译通过**，并已打包进 `CrossChat.exe`、项目根目录也随附一份，拿到后**不需要自己编译**。Python 机器人与面板部分已通过端到端自动化测试（`tests/test_e2e.py` 全部通过，覆盖颜色/RichColor、多机器人 QQ 绑定与自动识别、`/bdqq`/「我的信息」/「下线」、定时清野与倒计时公告、RCON 读取、DLL 上传与一键部署、运行日志接口，以及 v1.8.2 的 `/分布` 统一查资源与龙刷新、`@机器人` 省指令词、地图简称/俗称、资源分布/更新公告各自独立群号窗口、面板出图/发送/缓存接口等），打包出的 `CrossChat.exe` 也已在本机干净目录实测（内置 DLL 被识别、一键部署成功写入各实例文件、无 ArkApi 的实例跳过、重复双击重启面板、端口被占自动换端口、退出）。**尚未在真实 ARK 服务器里加载运行过**：游戏内颜色显示、真实 RCON 清野/踢人、多 QQ 号同时登录、插件加载是否报错需要你在服务器上实测，有问题把 `logs\crosschat.log` 和 AsaApi 日志发回来即可。
@@ -391,14 +390,27 @@ start_bot.bat
 - 倒计时公告：`announce=true` 时，按 `announce_minutes`（如 `[10, 5, 1]`）在到点前向**目标地图**在线玩家广播公告文案（`wipe_text` / `save_text`，`{minutes}` 替换为剩余分钟；也可以用 `{分钟}` 占位符）。每轮每个提前量只发一次；公告走插件通道，因此对应地图插件需要已连接。
 - `target`：`all` = 所有已连接的地图，或填某张地图的标识（如 `Server2`）只对那张图执行和公告（RCON 也只对目标地图发）。
 - 面板「定时清野 / 存档（RCON）」卡片会显示下次执行时间、距下次还有多久，以及上一次执行结果（每张地图成功/失败原因），修改设置需点「保存并应用」后生效（立即重算下次执行时间）。
-- 日志里会记录每次公告、清野/存档结果与失败原因（`logs\crosschat.log`）。
+- 日志里会记录每次公告、清野/存档结果与失败原因（`logs\crosschat.log`）。面板「实时动态」的 300 条容量不会被 QQ 机器人未连接时的重连报错刷满：同一机器人断线/重连失败每 10 分钟最多记一条，重连成功会记「已连接」，所以到点执行的清野/存档记录不会被挤掉。
+- **清理野生龙完成 QQ 提醒（`tasks.notify_qq`，默认开）**：每次清理（定时或「立即清理野生恐龙」按钮）等所有目标地图的 RCON 结果都回来后合并成一条发到 QQ 群：
+  - 目标多张地图全部成功 → `所有服务器清理野生龙成功`（模板 `wipe_done_all`）；
+  - 只有单张地图且成功 → `{地图显示名}清理野生龙成功`（模板 `wipe_done_one`，如 `孤岛清理野生龙成功`）；
+  - 部分成功 / 全部失败 → `清理野生龙完成：X 张成功，Y 张失败（失败地图）` / `清理野生龙失败：…`（模板 `wipe_done_partial` / `wipe_done_failed`），方便发现哪张图 RCON 或服务器掉线。
+  - 文案可在面板「消息模板」里改；不想让群里收到提醒可关掉复选框。
+- 面板会分别保留「清理野生龙」和「存档」各自最近一次结果（`tasks.last_results`）——同一时刻既清野又存档时，存档结果不会再把清野结果覆盖掉；定时任务执行期间面板显示「正在执行定时任务…」。
+- 注意：`daily` 模式按本机系统时间；**程序关闭期间错过的那次不会补跑**。若到点时电脑在睡眠 / 休眠 / 程序没运行，唤醒后比计划时间晚了不超过 **错过宽限期**（`tasks.missed_grace_minutes`，默认 15 分钟）才会立即补执行一次；超过宽限期（例如设 04:00、中午 12:00 才唤醒）则**直接跳过本次、不补跑**，顺延到下一个计划时间，并在日志/面板记录、按 `tasks.notify_qq` 发 QQ 群提醒（模板 `task_missed`），避免玩家在线时突然清龙。要确认定时真的跑了，看面板「实时动态」的 `定时任务到点：开始执行…` / `清理野生龙[xx] 成功` 或 `logs\crosschat.log`。
+- **到点自动唤醒电脑（`tasks.wake_computer`，默认开）**：启用定时清野/存档后，程序会注册一个 Windows 计划任务 `CrossChatWakeTimer`（任务计划程序里可见，当前用户、无需管理员权限；属性带「唤醒计算机运行此任务」）。到达每日设定时刻（或间隔模式每个周期）时，由 Windows 自动把**睡眠/休眠**中的电脑唤醒并启动 `CrossChat.exe --wake-hold 120`（把系统保持清醒约 2 分钟），常驻的 CrossChat 在唤醒后 1 秒内执行清野/存档并备份/发 QQ 提醒；随后小进程退出、系统照常回到睡眠。**不需要 24 小时不关机不睡眠**。关闭定时任务、关闭「到点自动唤醒电脑」或正常退出程序时，会自动删除该唤醒任务，不留孤儿唤醒（程序被强杀时可能残留，重新启动或保存配置即可自动覆盖/清理）。
+  - 前提条件：① 电脑处于**睡眠（S3）/休眠**，而不是完全关机（关机没进程也唤不醒）；② 电源选项「睡眠 → 允许唤醒定时器」为**启用**（面板状态区会检测并提示，改法：控制面板 → 电源选项 → 更改计划设置 → 更改高级电源设置 → 睡眠 → 允许唤醒定时器 → 启用；或管理员命令行 `powercfg /setacvalueindex SCHEME_CURRENT 238c9fa8-0aad-41ed-83f4-97be242c8f20 bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d 1`）；③ 主板/BIOS 支持 RTC 定时唤醒（多数家用/服务器主板默认支持；极少数机型/Modern Standby 机型可能不支持）。
+  - 若面板提示「注册 Windows 唤醒任务失败」，可按提示用**管理员命令行**手动导入：`schtasks /Create /TN CrossChatWakeTimer /XML "<程序目录>\...\_wake_task.xml" /F`（XML 由程序自动生成）。
+  - 万一没被唤醒（例如不支持定时唤醒）：超过 `tasks.missed_grace_minutes`（默认 15 分钟）才手动开机的话，本次任务会**跳过不补跑**，并在日志/QQ 提醒，不会出现中午突然清龙。
+- **（可选，默认关闭）阻止 Windows 自动空闲睡眠（`runtime.prevent_sleep`）**：调用系统 `SetThreadExecutionState(ES_SYSTEM_REQUIRED)` 让电脑不因无人操作自动睡眠。一般用上面的「到点自动唤醒电脑」就够了，长期不睡也不是必需的；只有机器不支持定时唤醒时才建议勾选。只阻止空闲自动睡眠，屏幕仍可关闭，不影响手动睡眠/合盖策略；非 Windows 平台为空操作。
 - 注意：定时按**运行本程序的这台电脑的系统时间**计算；`daily` 跨天时自动找下一个时刻。
 - **「生效地图」下拉**（`tasks.target`）：下拉里会列出「全部地图（所有已连接）」以及每张地图，标签形如 `XJ · 仙境 · Server2`（开服器名字 · 显示名 · 地图标识），不再会因为输入框里已有 `all` 把其它候选项过滤掉；选某张地图后，「立即清理野生恐龙」「立即存档」和定时任务都只对那张地图生效，方便单独测试某张地图的清龙 / 存档。
 
 **存档文件备份（`save_backup`，可选）与自动删除旧备份（⚠️ 危险）**
 
-- 作用：每次存档（定时存档或点「立即存档」）在 RCON `SaveWorld` 成功后，把该地图实例 `ShooterGame\Saved\SavedArks\*.ark` 复制到**用户自己指定的备份目录**（`save_backup.dir`，必须为完整绝对路径，如 `D:\CrossChatBackups`；默认空，必须自己填）。程序只创建/使用 `<备份目录>\CrossChatAutoSaves\<地图标识>\` 这一子目录，文件名固定为 `CrossChat_<原存档名>_<YYYYMMDD-HHMMSS>.ark`。
-- 备份时机：`SaveWorld` 返回后等待 `save_backup.wait_seconds`（默认 1 秒，给游戏落盘时间）再复制；备份成功/失败、自动删除结果都会写进「运行日志」并在面板「定时清野 / 存档」的上次执行结果里显示（💾/⚠️ 行）。备份失败不会把已成功的存档标成失败，但会在日志/状态里标 ⚠️ 提示原因（未填目录、非绝对路径、找不到实例目录或 `SavedArks`、复制失败等）。
+- 作用：每次存档（定时存档或点「立即存档」）在 RCON `SaveWorld` 成功后，把该地图实例 `ShooterGame\Saved\SavedArks\` 里的**当前主存档（只 1 份，如 `Aberration_WP.ark` / `Astraeos_WP.ark`）** 复制到**用户自己指定的备份目录**（`save_backup.dir`，通过面板「**选择文件夹…**」按钮弹出系统文件夹选择框选择，不用手填路径；默认空，必须自己选）。程序只创建/使用 `<备份目录>\CrossChatAutoSaves\<地图标识>\` 这一子目录，文件名固定为 `CrossChat_<原存档名>_<YYYYMMDD-HHMMSS>.ark`。
+- **每次存档每张地图只多 1 个文件**：游戏（ARK）自己会定时轮转出很多历史备份快照（`<存档名>_DD.MM.YYYY_HH.MM.SS.ark`、`<存档名>_YYYYMMDD-HHMMSS.ark`），旧版会把它们连同主存档一起复制，导致点一次「立即存档」一个地图目录就冒出几十个文件；v1.9.1 起自动跳过所有历史快照（结果里会显示「已跳过游戏自带的 N 个历史备份快照」），也不会复制同目录其它地图的主存档。
+- 备份时机：`SaveWorld` 返回后等待 `save_backup.wait_seconds`（默认 1 秒，给游戏落盘时间）再复制；备份成功/失败、自动删除结果都会写进「运行日志」并在面板「定时清野 / 存档」的上次执行结果里显示（💾/⚠️ 行）。备份失败不会把已成功的存档标成失败，但会在日志/状态里标 ⚠️ 提示原因（未选目录、非绝对路径、找不到实例目录或 `SavedArks`、复制失败等）。
 - 注意 `.ark` 很大（一张图通常 100MB 以上，实测 `Astraeos_WP.ark` 约 139MB），每存一次就多一份拷贝；开启前确认备份盘空间充足，并合理设置保留天数。
 - **自动删除旧备份**（`save_backup.auto_delete_enabled`，**默认关闭**，面板上以红底红字 ⚠️ 危险提示标出）：
   - 只删除 `<备份目录>\CrossChatAutoSaves\<地图>\` 里、文件名完全匹配 `CrossChat_<...>_YYYYMMDD-HHMMSS.ark`（本程序自动备份生成）且文件名时间戳早于 `keep_days`（默认 7 天）的**文件**；
@@ -796,7 +808,7 @@ python tests/test_e2e.py
 - **RCON 相关（清野 / 存档 / 群里下线）需要服务器实际开启 RCON**：`GameUserSettings.ini` 的 `[ServerSettings]` 中 `RCONEnabled=True`、`RCONPort`、`ServerAdminPassword`；只读 ini，不解析命令行 `-RCONPort=` 参数（如用命令行指定，请在面板手填端口/密码）。面板重启后 RCON 配置即时生效；「累计在线」从本版本开始统计，之前的历史不会补算。
 - **多 QQ 机器人**：每个机器人号需要各自独立的 OneBot WebSocket 端口（面板一键下载的 NapCat 只自动配置第一条绑定，默认 3001）；自动识别 QQ 号依赖 OneBot 实现的 `get_login_info` 接口（NapCat / Lagrange / go-cqhttp 均支持）。同一个 QQ 号不要在两行里重复绑定同一端口。
 - **`/bdqq` 绑定与角色卡片**：只识别游戏公屏（`ForwardModes` 含 0）的 `/bdqq ...` 文本，需要插件 v1.1.0；卡片里的等级/部落/角色 ID 依赖角色发言时插件上报的档案字段（玩家更新插件后至少发一次言/重新 `/bdqq` 才有完整数据）；`[归属地]` 目前是占位 `—`（预留，未接入 IP 归属地库）；`[累计在线]`/`[最后上线]` 依赖服务器日志监听和程序持续运行。
-- **定时任务的计划时间**按运行本程序这台电脑的本地系统时间计算；程序关闭期间错过的执行不会补跑（程序运行中电脑睡眠后唤醒，若已过点会立即执行一次并顺延下次）。公告只在目标地图插件已连接时能送达游戏内。
+- **定时任务的计划时间**按运行本程序这台电脑的本地系统时间计算。`tasks.wake_computer=true`（默认）时通过 Windows 计划任务（`CrossChatWakeTimer`，WakeToRun）到点自动唤醒睡眠/休眠中的电脑执行任务，执行完可继续睡眠；完全关机时无法唤醒。若到点没被唤醒/程序没运行，唤醒或手动开机后比计划时间晚得不超过 `tasks.missed_grace_minutes`（默认 15 分钟）才会补执行一次，超过宽限期则跳过本次并记录/发 QQ 提醒（模板 `task_missed`）；间隔模式同理（晚得超过宽限期就跳过本轮，从下一个周期开始）。唤醒依赖电源计划「允许唤醒定时器」为启用、主板支持 RTC 唤醒，且除 S3/S4 外的 Modern Standby 机型有限制；`runtime.prevent_sleep=true` 是可选替代方案（默认关闭），只阻止 Windows「无人操作自动空闲睡眠」。公告只在目标地图插件已连接时能送达游戏内。
 - **插件一键部署**会覆盖实例里已有的同名 `CrossChat.dll` / `.arkapi`，但**不会覆盖已存在的插件 `config.json`**；面板部署生成的插件 `config.json` 默认 `HubHost=127.0.0.1`，跨机器部署时请手动把各实例 `config.json` 的 `HubHost` 改成机器人所在机器 IP 并设置 `Token`（插件与机器人 `hub.token` 两边一致）。部署后需重启实例或等 AsaApi 重载。
 - **自动开服监控 / 本机状态检测**：两种检测方式互斥。`panel` 方式依赖开服器（或「小灰灰 web 管理」）的 `GET /api/servers`、`POST /api/server/start?id=…&key=…` 接口，密钥即网页面板的网页管理员密码；401 会明确报错；出厂不预填任何地址密码（仅旧版 `mode=auto` / 无 `mode` 的遗留配置里那组出厂默认地址密码会自动清空；用户自己填写的地址密码保存后不会被清空）。`local`（默认）方式只看本机进程 + 日志：进程按可执行文件完整路径匹配，要求实例目录布局为 `<实例>\ShooterGame\Binaries\Win64\ArkAscendedServer.exe` 与 `Saved\Logs\ShooterGame.log`；「正在关闭（黄）」靠日志末尾 40 行的 `Closing by request` / `LogFileClosed` / `LogExit` 等标记推断，属于启发式判断；日志文件若长期不写入也不影响「运行中」判定（只按是否出现过 `advertising for join`）。本机检测**不调用任何面板接口、不能替你点击开服器的开启按钮**：检测到 🔴 只会发 QQ 群停服提醒；自动开启只能在 `panel` 方式实现（需 `base_url` + `key` 且匹配到 profile 的 `ProfileID`）。停服提醒只在「刚变成已停止」的那一轮发送，若机器人在服务器已停止后才启动，则首次检测到就会发一次。
 - **存档备份 / 自动删除**：只复制 `SavedArks` 下的 `*.ark`（实测单图约 139MB，复制耗时与磁盘占用请自行评估；不复制 `*.arkrbf` 轮转备份与集群存档）；RCON `SaveWorld` 返回后等 `wait_seconds` 秒再复制，不校验文件落盘一致性，重要回档前建议自行确认/额外备份。自动删除只在 `<备份目录>\CrossChatAutoSaves` 两层内、文件名匹配 `CrossChat_*_YYYYMMDD-HHMMSS.ark` 且时间早于保留天数的文件上执行，按文件名里的本地时间判断，不依赖文件修改时间。
