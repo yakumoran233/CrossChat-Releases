@@ -1,0 +1,1090 @@
+{
+ "version": 2,
+ "source": "Wikily ARK: Survival Ascended Wiki (https://wikily.gg/zh-cn/ark-survival-ascended)",
+ "base_size": 1400,
+ "maps": [
+  {
+   "id": "the-island",
+   "name": "孤岛",
+   "en": "The Island",
+   "aliases": [
+    "孤岛",
+    "island",
+    "the island"
+   ],
+   "codes": [
+    "gd"
+   ],
+   "base": "base/the-island.jpg",
+   "resources": {
+    "rare-flower": [
+     10682,
+     91256,
+     10682
+    ],
+    "mushroom": [
+     4956,
+     45140,
+     4956
+    ],
+    "crystal": [
+     3563,
+     31852,
+     3563
+    ],
+    "silica": [
+     1433,
+     3143,
+     1433
+    ],
+    "oil": [
+     1015,
+     1154,
+     1015
+    ],
+    "metal": [
+     942,
+     1240,
+     942
+    ],
+    "obsidian": [
+     506,
+     1163,
+     506
+    ],
+    "metal-rich": [
+     368,
+     532,
+     368
+    ],
+    "plant-x": [
+     202,
+     683,
+     202
+    ]
+   },
+   "spawn_groups": 0,
+   "spawn_species": 124,
+   "source_res": "Wikily resources API (map=theisland)",
+   "source_spawn": "Wikily creature layers API (map=theisland)"
+  },
+  {
+   "id": "scorched-earth",
+   "name": "焦土",
+   "en": "Scorched Earth",
+   "aliases": [
+    "焦土",
+    "scorched earth",
+    "scorched"
+   ],
+   "codes": [
+    "jt"
+   ],
+   "base": "base/scorched-earth.jpg",
+   "resources": {
+    "cactus-sap": [
+     13964,
+     70732,
+     13964
+    ],
+    "silk": [
+     6782,
+     56082,
+     6782
+    ],
+    "red-sap": [
+     3444,
+     4369,
+     3444
+    ],
+    "salt": [
+     1404,
+     4386,
+     1404
+    ],
+    "metal-rich": [
+     522,
+     629,
+     522
+    ],
+    "metal": [
+     472,
+     843,
+     472
+    ],
+    "obsidian": [
+     450,
+     1044,
+     450
+    ],
+    "crystal": [
+     431,
+     1732,
+     431
+    ],
+    "mushroom": [
+     431,
+     4184,
+     431
+    ],
+    "silica": [
+     156,
+     696,
+     156
+    ],
+    "sulfur": [
+     154,
+     699,
+     154
+    ],
+    "water-vein": [
+     46,
+     46,
+     46
+    ],
+    "oil-vein": [
+     23,
+     23,
+     23
+    ],
+    "rare-flower": [
+     2,
+     16,
+     2
+    ]
+   },
+   "spawn_groups": 0,
+   "spawn_species": 75,
+   "source_res": "Wikily resources API (map=scorchedearth)",
+   "source_spawn": "Wikily creature layers API (map=scorchedearth)"
+  },
+  {
+   "id": "aberration",
+   "name": "畸变",
+   "en": "Aberration",
+   "aliases": [
+    "畸变",
+    "aberration"
+   ],
+   "codes": [
+    "jb"
+   ],
+   "base": "base/aberration.jpg",
+   "resources": {
+    "metal": [
+     28507,
+     63263,
+     28507
+    ],
+    "mushroom": [
+     23892,
+     217138,
+     23892
+    ],
+    "polymer": [
+     17898,
+     134473,
+     17898
+    ],
+    "crystal": [
+     2268,
+     5084,
+     2268
+    ],
+    "obsidian": [
+     1170,
+     2407,
+     1170
+    ],
+    "oil": [
+     880,
+     1154,
+     880
+    ],
+    "element-ore": [
+     841,
+     3699,
+     841
+    ],
+    "gem-red": [
+     737,
+     4752,
+     737
+    ],
+    "gem-green": [
+     617,
+     3865,
+     617
+    ],
+    "metal-rich": [
+     531,
+     644,
+     531
+    ],
+    "gem-blue": [
+     440,
+     2879,
+     440
+    ],
+    "rare-flower": [
+     362,
+     3418,
+     362
+    ],
+    "black-pearl": [
+     199,
+     204,
+     199
+    ],
+    "silica": [
+     191,
+     328,
+     191
+    ],
+    "gas-vein": [
+     169,
+     0,
+     0
+    ],
+    "charge-node": [
+     76,
+     0,
+     0
+    ]
+   },
+   "spawn_groups": 0,
+   "spawn_species": 73,
+   "source_res": "Wikily resources API (map=aberration)",
+   "source_spawn": "Wikily creature layers API (map=aberration)"
+  },
+  {
+   "id": "extinction",
+   "name": "灭绝",
+   "en": "Extinction",
+   "aliases": [
+    "灭绝",
+    "extinction"
+   ],
+   "codes": [
+    "mj"
+   ],
+   "base": "base/extinction.jpg",
+   "resources": {
+    "salt": [
+     1249,
+     5228,
+     1249
+    ],
+    "metal-rich": [
+     948,
+     1117,
+     948
+    ],
+    "rare-flower": [
+     919,
+     8423,
+     919
+    ],
+    "sulfur": [
+     843,
+     2404,
+     843
+    ],
+    "metal": [
+     787,
+     877,
+     787
+    ],
+    "crystal": [
+     703,
+     3343,
+     703
+    ],
+    "cactus-sap": [
+     647,
+     1237,
+     647
+    ],
+    "obsidian": [
+     626,
+     1167,
+     626
+    ],
+    "silk": [
+     500,
+     4307,
+     500
+    ],
+    "oil": [
+     451,
+     809,
+     451
+    ],
+    "red-sap": [
+     171,
+     213,
+     171
+    ],
+    "gem-green": [
+     165,
+     742,
+     165
+    ],
+    "silica": [
+     48,
+     106,
+     48
+    ]
+   },
+   "spawn_groups": 0,
+   "spawn_species": 142,
+   "source_res": "Wikily resources API (map=extinction)",
+   "source_spawn": "Wikily creature layers API (map=extinction)"
+  },
+  {
+   "id": "the-center",
+   "name": "中心岛",
+   "en": "The Center",
+   "aliases": [
+    "中心岛",
+    "center",
+    "the center"
+   ],
+   "codes": [
+    "zxd"
+   ],
+   "base": "base/the-center.jpg",
+   "resources": {
+    "rare-flower": [
+     7363,
+     62227,
+     7363
+    ],
+    "metal": [
+     3318,
+     5108,
+     3318
+    ],
+    "metal-rich": [
+     2668,
+     3558,
+     2668
+    ],
+    "crystal": [
+     2532,
+     9402,
+     2532
+    ],
+    "mushroom": [
+     2399,
+     16988,
+     2399
+    ],
+    "silica": [
+     2376,
+     4211,
+     2376
+    ],
+    "salt": [
+     1701,
+     2544,
+     1701
+    ],
+    "obsidian": [
+     1617,
+     3372,
+     1617
+    ],
+    "oil": [
+     1393,
+     1759,
+     1393
+    ],
+    "plant-x": [
+     197,
+     413,
+     197
+    ]
+   },
+   "spawn_groups": 0,
+   "spawn_species": 132,
+   "source_res": "Wikily resources API (map=thecenter)",
+   "source_spawn": "Wikily creature layers API (map=thecenter)"
+  },
+  {
+   "id": "ragnarok",
+   "name": "仙境",
+   "en": "Ragnarok",
+   "aliases": [
+    "仙境",
+    "ragnarok"
+   ],
+   "codes": [
+    "xj"
+   ],
+   "base": "base/ragnarok.jpg",
+   "resources": {
+    "rare-flower": [
+     8285,
+     56121,
+     8285
+    ],
+    "silica": [
+     7101,
+     14051,
+     7101
+    ],
+    "silk": [
+     3928,
+     18710,
+     3928
+    ],
+    "metal": [
+     3698,
+     6009,
+     3698
+    ],
+    "oil": [
+     3220,
+     3769,
+     3220
+    ],
+    "salt": [
+     2765,
+     6693,
+     2765
+    ],
+    "metal-rich": [
+     2427,
+     3319,
+     2427
+    ],
+    "crystal": [
+     1971,
+     7131,
+     1971
+    ],
+    "obsidian": [
+     1693,
+     3238,
+     1693
+    ],
+    "mushroom": [
+     1437,
+     7683,
+     1437
+    ],
+    "cactus-sap": [
+     1433,
+     3067,
+     1433
+    ],
+    "red-sap": [
+     714,
+     899,
+     714
+    ],
+    "clay": [
+     569,
+     1864,
+     569
+    ],
+    "rockarrot": [
+     552,
+     1587,
+     552
+    ],
+    "sulfur": [
+     295,
+     625,
+     295
+    ],
+    "plant-x": [
+     186,
+     247,
+     186
+    ],
+    "polymer": [
+     184,
+     765,
+     184
+    ],
+    "black-pearl": [
+     182,
+     265,
+     182
+    ],
+    "gem-blue": [
+     109,
+     417,
+     109
+    ],
+    "oil-vein": [
+     46,
+     0,
+     0
+    ],
+    "water-vein": [
+     67,
+     0,
+     0
+    ]
+   },
+   "spawn_groups": 0,
+   "spawn_species": 156,
+   "source_res": "Wikily resources API (map=ragnarok)",
+   "source_spawn": "Wikily creature layers API (map=ragnarok)"
+  },
+  {
+   "id": "valguero",
+   "name": "瓦尔盖罗",
+   "en": "Valguero",
+   "aliases": [
+    "瓦尔盖罗",
+    "瓦盖罗",
+    "瓦尔",
+    "瓦而",
+    "瓦儿",
+    "瓦盖",
+    "valguero",
+    "val"
+   ],
+   "codes": [
+    "wgl",
+    "wge"
+   ],
+   "base": "base/valguero.jpg",
+   "resources": {
+    "metal-rich": [
+     1913,
+     2180,
+     1913
+    ],
+    "mushroom": [
+     1427,
+     9360,
+     1427
+    ],
+    "metal": [
+     1284,
+     2203,
+     1284
+    ],
+    "crystal": [
+     1147,
+     8110,
+     1147
+    ],
+    "obsidian": [
+     818,
+     1803,
+     818
+    ],
+    "rare-flower": [
+     604,
+     5739,
+     604
+    ],
+    "cactus-sap": [
+     597,
+     1958,
+     597
+    ],
+    "oil": [
+     519,
+     626,
+     519
+    ],
+    "silica": [
+     507,
+     1556,
+     507
+    ],
+    "silk": [
+     314,
+     2721,
+     314
+    ],
+    "red-sap": [
+     126,
+     126,
+     126
+    ],
+    "salt": [
+     117,
+     217,
+     117
+    ],
+    "gem-green": [
+     98,
+     759,
+     98
+    ],
+    "sulfur": [
+     98,
+     320,
+     98
+    ],
+    "polymer": [
+     84,
+     655,
+     84
+    ],
+    "gem-blue": [
+     62,
+     485,
+     62
+    ],
+    "black-pearl": [
+     51,
+     165,
+     51
+    ],
+    "gem-red": [
+     51,
+     350,
+     51
+    ],
+    "rockarrot": [
+     38,
+     86,
+     38
+    ],
+    "gas-vein": [
+     27,
+     27,
+     27
+    ],
+    "oil-vein": [
+     22,
+     22,
+     22
+    ],
+    "plant-x": [
+     22,
+     25,
+     22
+    ],
+    "water-vein": [
+     10,
+     10,
+     10
+    ],
+    "citronal": [
+     7,
+     31,
+     7
+    ]
+   },
+   "spawn_groups": 0,
+   "spawn_species": 193,
+   "source_res": "Wikily resources API (map=valguero)",
+   "source_spawn": "Wikily creature layers API (map=valguero)"
+  },
+  {
+   "id": "lost-colony",
+   "name": "失落之地",
+   "en": "Lost Colony",
+   "aliases": [
+    "失落之地",
+    "失落殖民地",
+    "失落岛",
+    "失落之岛",
+    "失落",
+    "lost colony",
+    "lost island"
+   ],
+   "codes": [
+    "sld"
+   ],
+   "base": "base/lost-colony.jpg",
+   "resources": {
+    "polymer": [
+     10419,
+     102611,
+     10419
+    ],
+    "rare-flower": [
+     6479,
+     44614,
+     6479
+    ],
+    "crystal": [
+     5054,
+     26775,
+     5054
+    ],
+    "red-sap": [
+     3185,
+     4511,
+     3185
+    ],
+    "metal-rich": [
+     1897,
+     2843,
+     1897
+    ],
+    "metal": [
+     1526,
+     1725,
+     1526
+    ],
+    "obsidian": [
+     1288,
+     3093,
+     1288
+    ],
+    "silica": [
+     984,
+     2812,
+     984
+    ],
+    "oil": [
+     750,
+     1108,
+     750
+    ],
+    "sulfur": [
+     272,
+     1035,
+     272
+    ],
+    "plant-x": [
+     142,
+     572,
+     142
+    ],
+    "mushroom": [
+     119,
+     832,
+     119
+    ],
+    "fungal-wood": [
+     97,
+     189,
+     97
+    ],
+    "black-pearl": [
+     83,
+     126,
+     83
+    ]
+   },
+   "spawn_groups": 0,
+   "spawn_species": 134,
+   "source_res": "Wikily resources API (map=lostcolony)",
+   "source_spawn": "Wikily creature layers API (map=lostcolony)"
+  },
+  {
+   "id": "dragontopia",
+   "name": "龙之国度",
+   "en": "Dragontopia",
+   "aliases": [
+    "龙之国度",
+    "龙国",
+    "dragontopia"
+   ],
+   "codes": [
+    "lzg"
+   ],
+   "base": "base/dragontopia.jpg",
+   "resources": {
+    "crystal": [
+     47892,
+     309501,
+     47892
+    ],
+    "rare-flower": [
+     36535,
+     323970,
+     36535
+    ],
+    "silk": [
+     18409,
+     141357,
+     18409
+    ],
+    "mushroom": [
+     17273,
+     113869,
+     17273
+    ],
+    "metal": [
+     11490,
+     13986,
+     11490
+    ],
+    "metal-rich": [
+     10633,
+     14404,
+     10633
+    ],
+    "red-sap": [
+     9288,
+     23546,
+     9288
+    ],
+    "obsidian": [
+     9120,
+     15355,
+     9120
+    ],
+    "rockarrot": [
+     5333,
+     18947,
+     5333
+    ],
+    "cactus-sap": [
+     4705,
+     12444,
+     4705
+    ],
+    "plant-x": [
+     4507,
+     7345,
+     4507
+    ],
+    "polymer": [
+     4295,
+     30415,
+     4295
+    ],
+    "oil": [
+     3519,
+     5963,
+     3519
+    ],
+    "silica": [
+     3466,
+     9600,
+     3466
+    ],
+    "black-pearl": [
+     3191,
+     4616,
+     3191
+    ],
+    "gem-red": [
+     2151,
+     10329,
+     2151
+    ],
+    "alchemy-element": [
+     1353,
+     6776,
+     1353
+    ],
+    "salt": [
+     1297,
+     5519,
+     1297
+    ],
+    "sulfur": [
+     1161,
+     4343,
+     1161
+    ],
+    "alchemy-electric": [
+     1159,
+     3914,
+     1159
+    ],
+    "gem-blue": [
+     950,
+     7492,
+     950
+    ],
+    "gem-green": [
+     843,
+     5887,
+     843
+    ],
+    "alchemy-glacial": [
+     689,
+     2188,
+     689
+    ],
+    "alchemy-grass": [
+     529,
+     1990,
+     529
+    ],
+    "alchemy-volcanic": [
+     415,
+     1986,
+     415
+    ],
+    "water-vein": [
+     183,
+     183,
+     183
+    ],
+    "gas-vein": [
+     148,
+     148,
+     148
+    ],
+    "oil-vein": [
+     67,
+     67,
+     67
+    ]
+   },
+   "spawn_groups": 0,
+   "spawn_species": 235,
+   "source_res": "Wikily resources API (map=dragontopia)",
+   "source_spawn": "Wikily creature layers API (map=dragontopia)"
+  },
+  {
+   "id": "astraeos",
+   "name": "星耀",
+   "en": "Astraeos",
+   "aliases": [
+    "星耀",
+    "繁星",
+    "astraeos"
+   ],
+   "codes": [
+    "xy",
+    "fx"
+   ],
+   "base": "base/astraeos.jpg",
+   "resources": {
+    "cactus-sap": [
+     5612,
+     14302,
+     5612
+    ],
+    "metal": [
+     5219,
+     7484,
+     5219
+    ],
+    "silica": [
+     3010,
+     4648,
+     3010
+    ],
+    "metal-rich": [
+     2442,
+     2607,
+     2442
+    ],
+    "crystal": [
+     2262,
+     12328,
+     2262
+    ],
+    "obsidian": [
+     1590,
+     3841,
+     1590
+    ],
+    "red-sap": [
+     1558,
+     2904,
+     1558
+    ],
+    "rare-flower": [
+     1428,
+     13191,
+     1428
+    ],
+    "silk": [
+     1243,
+     10977,
+     1243
+    ],
+    "oil": [
+     1049,
+     1289,
+     1049
+    ],
+    "salt": [
+     907,
+     2209,
+     907
+    ],
+    "mushroom": [
+     843,
+     5375,
+     843
+    ],
+    "sulfur": [
+     325,
+     752,
+     325
+    ],
+    "black-pearl": [
+     237,
+     447,
+     237
+    ],
+    "polymer": [
+     192,
+     1438,
+     192
+    ],
+    "gem-blue": [
+     81,
+     643,
+     81
+    ],
+    "gem-green": [
+     63,
+     454,
+     63
+    ],
+    "clay": [
+     52,
+     82,
+     52
+    ],
+    "plant-x": [
+     45,
+     49,
+     45
+    ],
+    "gem-red": [
+     20,
+     113,
+     20
+    ],
+    "honey": [
+     11,
+     25,
+     11
+    ],
+    "citronal": [
+     8,
+     57,
+     8
+    ],
+    "rockarrot": [
+     7,
+     52,
+     7
+    ],
+    "oil-vein": [
+     58,
+     0,
+     0
+    ],
+    "gas-vein": [
+     24,
+     0,
+     0
+    ],
+    "water-vein": [
+     20,
+     0,
+     0
+    ]
+   },
+   "spawn_groups": 0,
+   "spawn_species": 259,
+   "source_res": "Wikily resources API (map=astraeos)",
+   "source_spawn": "Wikily creature layers API (map=astraeos)"
+  }
+ ]
+}

@@ -1,0 +1,48 @@
+# 本地运行配置与私密数据（绝不提交）
+config.json
+*.env
+player_bindings.json
+ark_update_state.json
+hanhua_update_state.json
+crosschat_runtime.json
+crosschat_runtime*.json
+_update/
+downloads/
+
+# 运行日志与缓存
+logs/
+**/logs/
+map_cache/
+bridge/map_cache/
+*.log
+
+# QQ 框架与机器人运行目录（体积大且含登录会话）
+napcat/
+snowluma/
+qq_bot/
+onebot/
+
+# 构建产物
+build/
+dist/
+*.spec
+__pycache__/
+*.pyc
+*.pyo
+
+# 游戏存档/备份与临时文件
+*.ark
+*.bak
+*.new
+*.part
+_mapdata_extract_*
+mapdata_staging_new
+mapdata_backup_*
+
+# 编辑器/系统
+.vscode/
+.idea/
+Thumbs.db
+
+# 本地发布隐私拦截名单（不公开）
+scripts/.privacy_blocklist.local

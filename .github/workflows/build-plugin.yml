@@ -1,0 +1,70 @@
+name: build-crosschat-plugin
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "plugin/**"
+      - ".github/workflows/build-plugin.yml"
+
+env:
+  # 与服务器的 AsaApi 版本保持一致；发布包命名规则为 AsaApi_<ref>.zip
+  ASAAPI_TAG: "2.11"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fetch AsaApi headers
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch $env:ASAAPI_TAG https://github.com/ArkServerApi/AsaApi plugin/extern/AsaApi
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "tag $env:ASAAPI_TAG not found, fallback to default branch"
+            git clone --depth 1 https://github.com/ArkServerApi/AsaApi plugin/extern/AsaApi
+          }
+
+      - name: Fetch AsaApi.lib from release
+        shell: pwsh
+        run: |
+          $tag = $env:ASAAPI_TAG
+          $zip = Join-Path $env:RUNNER_TEMP "AsaApi_release.zip"
+          $dir = Join-Path $env:RUNNER_TEMP "asaapi_release"
+          $url = "https://github.com/ArkServerApi/AsaApi/releases/download/$tag/AsaApi_$tag.zip"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+          $lib = Get-ChildItem $dir -Recurse -Filter "AsaApi.lib" | Select-Object -First 1
+          if (-not $lib) { throw "AsaApi.lib not found in release zip" }
+          New-Item -ItemType Directory -Force "plugin/extern/AsaApi/out_lib" | Out-Null
+          Copy-Item $lib.FullName "plugin/extern/AsaApi/out_lib/AsaApi.lib" -Force
+          Write-Host "Using $($lib.FullName)"
+
+      - name: Configure (CMake / MSVC x64)
+        shell: pwsh
+        run: cmake -S plugin -B plugin/build -A x64
+
+      - name: Build Release
+        shell: pwsh
+        run: cmake --build plugin/build --config Release
+
+      - name: Collect artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifact | Out-Null
+          $dll = Get-ChildItem plugin -Recurse -Filter CrossChat.dll |
+            Where-Object { $_.FullName -notmatch '\\extern\\' } |
+            Select-Object -First 1
+          if (-not $dll) { throw "CrossChat.dll not found after build" }
+          Write-Host "DLL: $($dll.FullName)"
+          Copy-Item $dll.FullName artifact/CrossChat.dll
+          Copy-Item plugin/configs/PluginInfo.json artifact/
+          Copy-Item plugin/configs/config.example.json artifact/
+          Get-ChildItem artifact
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CrossChat-plugin-win64
+          path: artifact/*

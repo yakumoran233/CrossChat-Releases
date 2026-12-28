@@ -1,0 +1,9 @@
+{
+  "MapName": "龙域",
+  "HubHost": "127.0.0.1",
+  "HubPort": 10101,
+  "Token": "",
+  "ServerPort": 16931,
+  "HeartbeatSeconds": 15,
+  "ForwardModes": [0]
+}

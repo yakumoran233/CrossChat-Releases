@@ -1,0 +1,7 @@
+{
+  "FullName": "CrossChat 跨服聊天",
+  "Description": "跨地图公屏聊天互通，并可通过本机 crosschat-bot 与 QQ 群双向转发",
+  "Version": 1.0,
+  "MinApiVersion": 1.18,
+  "Dependencies": []
+}

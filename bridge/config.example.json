@@ -1,0 +1,165 @@
+{
+  "hub": {
+    "host": "127.0.0.1",
+    "port": 10101,
+    "token": ""
+  },
+  "onebot": {
+    "ws_url": "ws://127.0.0.1:3001",
+    "access_token": "",
+    "group_id": 123456789,
+    "bindings": [
+      {
+        "id": "b1",
+        "name": "机器人 1",
+        "enabled": true,
+        "ws_url": "ws://127.0.0.1:3001",
+        "access_token": "",
+        "bot_qq": 0,
+        "group_id": 123456789
+      }
+    ]
+  },
+  "web": {
+    "host": "127.0.0.1",
+    "port": 8080,
+    "password": ""
+  },
+  "features": {
+    "game_chat_to_qq": true,
+    "qq_to_game": true,
+    "cross_map_chat": true,
+    "join_leave": true,
+    "tame": true,
+    "player_death": true,
+    "dino_killed": true,
+    "dino_killed_by_tribe": false,
+    "tame_show_tribe": false,
+    "tame_tribe_dedupe": false,
+    "tame_tribe_dedupe_minutes": 30,
+    "tame_batch": false,
+    "tame_batch_count": 5,
+    "tame_batch_max_minutes": 10,
+    "my_info_show_tribe_id": false,
+    "my_info_show_steam_id": false,
+    "my_info_show_bind_method": false,
+    "my_info_show_bind_time": false,
+    "my_info_show_location": false,
+    "freeze": true,
+    "server_started": true,
+    "server_started_max_age_sec": 900,
+    "tail_from_end": true,
+    "dedupe_seconds": 8,
+    "ignore_prefixes": [
+      "/",
+      "!",
+      "！"
+    ],
+    "dinosaur_language": "zh"
+  },
+  "templates": {
+    "game_chat_to_qq": "[[{map}]] {player}: {message}",
+    "cross_map_message": "{tribe}{map}: {message}",
+    "qq_to_game_message": "{name}: {message}",
+    "join": "[[{map}]] {player} 进入了游戏",
+    "leave": "[[{map}]] {player} 离开了游戏",
+    "tame": "[[{map}]] {player} 驯服了 {dino} - Lvl {level}",
+    "player_death": "[[{map}]] {player} - Lvl {level} 被 {killer} - Lvl {killer_level} 击杀了",
+    "dino_killed": "[[{map}]] {owner}的{dino} - Lvl {level} 被 {killer} - Lvl {killer_level} 击杀了",
+    "freeze": "[[{map}]] {player} 冰冻了 {dino} - Lvl {level}",
+    "server_started": "[[{map}]] 服务器已开服，可以进服啦",
+    "server_stopped": "[[{map}]] 服务器已停止运行（可能炸服了），请尽快处理！"
+  },
+  "chat_colors": {
+    "enabled": true,
+    "map": "255,255,0,1",
+    "player": "255,255,255,1",
+    "tribe": "255,0,0,1",
+    "message": "0,128,255,1"
+  },
+  "napcat": {
+    "install_dir": "",
+    "source": "auto",
+    "qq_path": "",
+    "mode": "builtin",
+    "quick_login_qq": "",
+    "keep_alive_on_exit": true,
+    "auto_recover": true,
+    "quick_password_md5": ""
+  },
+  "snowluma": {
+    "install_dir": "",
+    "webui_port": 5099,
+    "webui_password": "",
+    "ws_port": 3001,
+    "mirrors": [
+      "https://gh-proxy.com/",
+      "https://ghproxy.net/",
+      "https://ghfast.top/"
+    ],
+    "auto_attach": true,
+    "auto_recover": true,
+    "keep_alive_on_exit": true,
+    "accept_eula": false
+  },
+  "servers_root": "D:/asmdata/Servers",
+  "auto_start": {
+    "enabled": false,
+    "mode": "local",
+    "base_url": "",
+    "key": "",
+    "interval_sec": 10,
+    "start_cooldown_sec": 20,
+    "request_timeout_sec": 8,
+    "only_names": [],
+    "notify_group": true
+  },
+  "save_backup": {
+    "enabled": false,
+    "dir": "",
+    "auto_delete_enabled": false,
+    "keep_days": 7,
+    "wait_seconds": 1
+  },
+  "tasks": {
+    "wipe_enabled": false,
+    "save_enabled": false,
+    "mode": "daily",
+    "interval_minutes": 60,
+    "daily_times": [
+      "04:00"
+    ],
+    "announce": true,
+    "announce_minutes": [
+      10,
+      5,
+      1
+    ],
+    "wipe_text": "【系统】野生恐龙清理还有 {minutes} 分钟，请注意收龙！",
+    "save_text": "【系统】服务器即将存档，还有 {minutes} 分钟。",
+    "target": "all"
+  },
+  "map_aliases": {},
+  "maps": [
+    {
+      "name": "Server2",
+      "alias": "龙域",
+      "log": "D:/asmdata/Servers/Server2/ShooterGame/Saved/Logs/ShooterGame.log",
+      "enabled": true,
+      "rcon_host": "",
+      "rcon_port": 0,
+      "rcon_password": ""
+    }
+  ],
+  "ark_update": {
+    "enabled": false,
+    "interval_sec": 120,
+    "use_dinoindex": true,
+    "use_forum": true,
+    "discord_token": "",
+    "discord_channel_id": "735188487615283232",
+    "steamcmd_path": "",
+    "notify_group": true,
+    "lang": "zh"
+  }
+}

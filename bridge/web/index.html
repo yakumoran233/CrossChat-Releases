@@ -1,0 +1,3260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>更好的聊天互通 · 管理面板</title>
+<style>
+  :root {
+    --bg: #f2f5fa; --card: #ffffff; --text: #1c2433; --muted: #6b7688;
+    --line: #e2e8f0; --accent: #2f6fed; --accent-weak: #e8f0fe;
+    --ok: #16a34a; --ok-bg: #e7f6ec; --warn: #d97706; --warn-bg: #fdf1df;
+    --danger: #dc2626; --danger-bg: #fdeaea; --input: #ffffff; --shadow: 0 6px 22px rgba(20, 40, 80, .07);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1420; --card: #171e2e; --text: #e6ebf5; --muted: #94a3b8;
+      --line: #263047; --accent: #5b8cff; --accent-weak: #1d2a45;
+      --ok: #4ade80; --ok-bg: #12301f; --warn: #fbbf24; --warn-bg: #3a2b0c;
+      --danger: #f87171; --danger-bg: #3a1414; --input: #0f1626; --shadow: 0 6px 22px rgba(0, 0, 0, .35);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.6 "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 18px 90px; }
+
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #2f6fed, #6d5cff);
+          color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 18px; }
+  h1 { font-size: 19px; margin: 0; letter-spacing: .3px; }
+  .ver { color: var(--muted); font-size: 12px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
+          background: var(--card); border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #9aa4b2; }
+  .dot.on { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+  .dot.off { background: var(--danger); }
+  .pill-btn { cursor: pointer; font: inherit; font-size: 12.5px; color: var(--muted); }
+  .pill-btn:hover { color: var(--danger); border-color: var(--danger); }
+  .pill-btn#btn-update { color: var(--accent); }
+  .pill-btn#btn-update:hover { border-color: var(--accent); }
+  .pill-btn#btn-update.upd-new { color: #fff; background: #d97706; border-color: #d97706; font-weight: 600; }
+  .pill-btn#btn-update.upd-new:hover { background: #b45309; }
+  .upd-bar-wrap { height: 10px; background: var(--accent-weak); border-radius: 99px; overflow: hidden; margin: 8px 0 4px; }
+  .upd-bar { height: 100%; background: var(--accent); width: 0%; transition: width .25s; }
+  .upd-pre { white-space: pre-wrap; word-break: break-word; background: var(--input); border: 1px solid var(--line); border-radius: 10px; padding: 12px; max-height: 300px; overflow: auto; font-size: 13px; line-height: 1.65; margin: 10px 0; font-family: inherit; }
+
+  .grid { display: grid; grid-template-columns: 1fr 380px; gap: 16px; align-items: start; }
+  @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); margin-bottom: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+  .card h2 .tag { font-size: 11px; font-weight: 400; color: var(--muted); background: var(--accent-weak); padding: 1px 8px; border-radius: 999px; }
+  .sub { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
+
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 10px; }
+  label.f { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--muted); }
+  input[type=text], input[type=password], input[type=number], textarea, select {
+    width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--input); color: var(--text); font: inherit; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+  textarea { resize: vertical; min-height: 34px; }
+  .mono { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 12.5px; }
+  .small { font-size: 12px; color: var(--muted); }
+
+  .checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 8px 14px; }
+  .chk { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; user-select: none; background: var(--input); }
+  .chk input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+  .chk:hover { border-color: var(--accent); }
+
+  .tpl { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+  .tpl:last-child { border-bottom: 0; }
+  .tpl .name { font-size: 13px; }
+  .tpl .hint { font-size: 11.5px; color: var(--muted); }
+  @media (max-width: 620px) { .tpl { grid-template-columns: 1fr; gap: 4px; } }
+
+  .scroll-x { overflow-x: auto; }
+  .maps { width: 100%; border-collapse: collapse; }
+  .maps th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 4px 6px; white-space: nowrap; }
+  .maps td { padding: 5px 4px; vertical-align: middle; }
+  .maps input[type=text], .maps input[type=number] { padding: 6px 8px; }
+  .maps .col-en { width: 44px; text-align: center; }
+  .maps .col-del { width: 34px; }
+  #map-rows-table { min-width: 1060px; }
+  #binding-table { min-width: 940px; }
+  .icon-btn { border: 1px solid var(--line); background: var(--input); color: var(--muted); width: 28px; height: 28px; border-radius: 8px; cursor: pointer; line-height: 1; }
+  .icon-btn:hover { color: var(--danger); border-color: var(--danger); }
+
+  .btn { border: 1px solid var(--line); background: var(--input); color: var(--text); border-radius: 9px; padding: 7px 14px; cursor: pointer; font: inherit; font-size: 13px; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { filter: brightness(1.08); color: #fff; }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+
+  .stat-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .stat-table th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 6px 6px; border-bottom: 1px solid var(--line); }
+  .stat-table td { padding: 7px 6px; border-bottom: 1px solid var(--line); }
+  .stat-table tr:last-child td { border-bottom: 0; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+  .badge.ok { background: var(--ok-bg); color: var(--ok); }
+  .badge.off { background: var(--danger-bg); color: var(--danger); }
+  .badge.na { background: var(--line); color: var(--muted); }
+
+  /* 聊天颜色 */
+  .color-grid { display: grid; gap: 10px; }
+  .color-row { display: grid; grid-template-columns: 112px 46px 170px 1fr; gap: 10px; align-items: center; }
+  .color-row .c-name { font-size: 13px; }
+  .input-color { width: 46px; height: 34px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--input); cursor: pointer; }
+  .c-preview { font-weight: 600; font-size: 13.5px; word-break: break-word; }
+  @media (max-width: 620px) { .color-row { grid-template-columns: 92px 46px 1fr; } .color-row .c-preview { display: none; } }
+  .color-preview-box { margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; background: var(--input); font-size: 13.5px; line-height: 1.8; }
+
+  .kv { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; font-size: 13px; }
+  .result-list { margin: 6px 0 0; padding-left: 20px; }
+  .result-list li { margin: 3px 0; }
+
+  /* 运行日志 */
+  .log-view { margin: 10px 0 0; padding: 10px 12px; max-height: 340px; overflow: auto; background: var(--input);
+              border: 1px solid var(--line); border-radius: 10px; font: 12px/1.55 Consolas, "Cascadia Mono", Menlo, monospace;
+              white-space: pre-wrap; word-break: break-all; color: var(--text); }
+  .log-meta { font-size: 12px; color: var(--muted); margin-top: 6px; word-break: break-all; }
+  select.inline { width: auto; padding: 6px 8px; }
+
+  .feed { max-height: 520px; overflow: auto; font-size: 12.8px; }
+  .feed .item { padding: 6px 2px; border-bottom: 1px dashed var(--line); display: flex; gap: 8px; }
+  .feed .item:last-child { border-bottom: 0; }
+  .feed time { color: var(--muted); font-size: 11.5px; flex: none; padding-top: 1px; font-variant-numeric: tabular-nums; }
+  .feed .k-game { color: var(--accent); }
+  .feed .k-qq { color: #8b5cf6; }
+  .feed .k-event { color: var(--ok); }
+  .feed .k-warn, .feed .k-error { color: var(--warn); }
+  .feed .k-plugin, .feed .k-onebot, .feed .k-hub, .feed .k-log, .feed .k-config, .feed .k-task, .feed .k-bind, .feed .k-kick { color: var(--muted); }
+  .feed .k-napcat { color: #0ea5e9; }
+  .feed .txt { word-break: break-word; }
+
+  .savebar { position: fixed; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--card) 92%, transparent);
+             backdrop-filter: blur(8px); border-top: 1px solid var(--line); padding: 10px 18px; z-index: 20; }
+  .savebar .inner { max-width: 1080px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+  .savebar .msg { color: var(--muted); font-size: 12.5px; flex: 1; }
+  .savebar .msg.dirty { color: var(--warn); }
+  .toast { position: fixed; top: 18px; left: 50%; transform: translateX(-50%) translateY(-20px); opacity: 0;
+           background: #1f2937; color: #fff; padding: 9px 18px; border-radius: 10px; font-size: 13px; transition: all .25s; z-index: 50; pointer-events: none; max-width: 86vw; text-align: center; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.err { background: var(--danger); }
+
+  .login { position: fixed; inset: 0; background: rgba(10, 16, 28, .55); display: none; align-items: center; justify-content: center; z-index: 60; }
+  .login.show { display: flex; }
+  .login .box { background: var(--card); padding: 22px; border-radius: 14px; width: min(360px, 92vw); box-shadow: var(--shadow); }
+  .login h3 { margin: 0 0 10px; font-size: 16px; }
+
+  /* QQ 机器人一键安装 */
+  .nc-steps { display: flex; gap: 8px; margin: 4px 0 14px; flex-wrap: wrap; }
+  .nc-step { flex: 1 1 150px; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px;
+             border: 1px solid var(--line); background: var(--input); color: var(--muted); font-size: 12.5px; }
+  .nc-step i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal;
+               font-size: 12px; background: var(--line); color: var(--muted); flex: none; }
+  .nc-step.active { border-color: var(--accent); color: var(--text); background: var(--accent-weak); }
+  .nc-step.active i { background: var(--accent); color: #fff; }
+  .nc-step.done { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+  .nc-step.done i { background: var(--ok); color: #fff; }
+  .nc-body { padding: 2px 0 4px; }
+  .nc-big { width: 100%; padding: 13px 18px; font-size: 15px; font-weight: 600; border-radius: 11px; }
+  .nc-small { color: var(--muted); font-size: 12.5px; }
+  .nc-muted { color: var(--muted); }
+  .nc-lead { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+  .nc-list { margin: 8px 0 0; padding-left: 20px; }
+  .nc-list li { margin: 4px 0; }
+  .nc-ok { padding: 12px 14px; border-radius: 11px; background: var(--ok-bg);
+           border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); }
+  .nc-ok-title { font-weight: 700; font-size: 15px; color: var(--ok); margin-bottom: 4px; }
+  .nc-ok .nc-list li::marker { color: var(--ok); }
+  .nc-err { padding: 10px 12px; border-radius: 10px; background: var(--danger-bg); color: var(--danger);
+            margin-bottom: 10px; word-break: break-word; }
+  .nc-okline { color: var(--ok); font-weight: 600; margin-bottom: 8px; }
+  .nc-bar { height: 9px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 2px 0 6px; }
+  .nc-bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .3s; }
+  .nc-bar.nc-bar-indet i { width: 35%; animation: ncslide 1.15s ease-in-out infinite; }
+  @keyframes ncslide { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
+  .nc-login { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  .nc-qr { width: 210px; height: 210px; flex: none; border: 1px solid var(--line); border-radius: 12px; background: #fff;
+           display: grid; place-items: center; padding: 6px; }
+  .nc-qr img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; display: block; }
+  .nc-qr-wait { color: var(--muted); font-size: 13px; text-align: center; background: var(--input); padding: 10px; }
+  .nc-login-side { flex: 1 1 260px; min-width: 220px; }
+  .nc-adv { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+  .nc-adv summary { cursor: pointer; color: var(--muted); font-size: 12.5px; user-select: none; }
+  .nc-adv .row { margin-top: 10px; }
+  .nc-adv-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .nc-log { margin: 10px 0 0; padding: 8px 10px; max-height: 150px; overflow: auto; background: var(--input);
+            border: 1px solid var(--line); border-radius: 9px; font: 11.5px/1.5 Consolas, "Cascadia Mono", monospace;
+            color: var(--muted); white-space: pre-wrap; word-break: break-all; }
+  .nc-log:empty { display: none; }
+
+  /* 资源分布 / 龙刷新密度图 */
+  .maps-layout { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .maps-map-list { display: flex; flex-direction: column; gap: 4px; max-height: 560px; overflow: auto; }
+  .maps-map { border: 1px solid var(--line); background: var(--input); color: var(--text); border-radius: 9px; padding: 6px 8px;
+              cursor: pointer; font: inherit; font-size: 12.5px; text-align: left; display: flex; flex-direction: column; gap: 1px; align-items: flex-start; }
+  .maps-map:hover { border-color: var(--accent); }
+  .maps-map.on { border-color: var(--accent); background: var(--accent-weak); color: var(--accent); font-weight: 700; }
+  .maps-map small { color: var(--muted); font-size: 10.5px; font-weight: 400; display: block; white-space: nowrap; }
+  .maps-pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .maps-preview { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 12px; margin-top: 10px; }
+  .maps-shot { border: 1px solid var(--line); border-radius: 12px; background: var(--input); min-height: 160px; display: grid; place-items: center; overflow: hidden; }
+  .maps-shot img { width: 100%; height: auto; display: block; }
+  .maps-preview-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .maps-caption { font-size: 12px; color: var(--muted); white-space: pre-wrap; word-break: break-word; background: var(--input);
+                  border: 1px dashed var(--line); border-radius: 9px; padding: 6px 8px; min-height: 20px; }
+  .maps-caption:empty { display: none; }
+  .maps-cache { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .maps-cache-item { border: 1px solid var(--line); border-radius: 10px; padding: 6px; background: var(--input); display: flex; flex-direction: column; gap: 4px; }
+  .maps-cache-item img { width: 100%; height: auto; border-radius: 7px; display: block; background: var(--bg); min-height: 60px; }
+  .maps-cache-item .nm { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .maps-cache-item .meta { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .maps-cache-item .btn { padding: 4px 8px; font-size: 12px; }
+  .maps-logs { list-style: none; margin: 0; padding: 0; font-size: 12.5px; }
+  .maps-logs li { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 4px 0; border-bottom: 1px dashed var(--line); color: var(--muted); }
+  .maps-logs li .t { color: var(--muted); flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+  .maps-logs li .ok { color: var(--ok); font-weight: 600; }
+  .maps-logs li .fail { color: var(--danger); font-weight: 600; }
+  @media (max-width: 920px) {
+    .maps-layout, .maps-preview { grid-template-columns: 1fr; }
+    .maps-map-list { flex-direction: row; flex-wrap: wrap; max-height: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">聊</div>
+      <div>
+        <h1>更好的聊天互通</h1>
+        <div class="ver">方舟：生存飞升 · 多地图聊天互通 + QQ 群桥接 <span id="ver"></span></div>
+      </div>
+    </div>
+    <div class="pills">
+      <button class="pill pill-btn" id="btn-update" type="button" title="检查软件新版本、查看更新日志并一键下载安装">检查更新</button>
+      <span class="pill"><i class="dot" id="dot-qq"></i><span id="pill-qq">QQ 机器人</span></span>
+      <span class="pill"><i class="dot" id="dot-hub"></i><span id="pill-hub">游戏插件</span></span>
+      <span class="pill" id="pill-group">群号 —</span>
+      <button class="pill pill-btn" id="btn-exit" type="button" title="完全退出 CrossChat 程序（停止跨服转发、QQ 机器人和本页面服务）">退出程序</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div>
+      <!-- QQ 机器人一键安装 -->
+      <section class="card" id="napcat-card">
+        <h2>接入 QQ 群 <span class="tag" id="nc-tag">可选 · 一步到位</span></h2>
+        <p class="sub">想让游戏聊天和击杀消息同步到 QQ 群？点下面的大按钮，自动安装并配好 QQ 机器人（NapCat，很小）。<b>QQ 客户端不会自动下载，需要你自己安装</b>；也不用改任何配置文件。压缩包里已附带离线框架包时，会直接本地安装、不需要联网下载。</p>
+        <div class="row" style="margin:6px 0 10px">
+          <label class="f">QQ 接入方式（改完点底部「保存并应用」）
+            <select data-path="napcat.mode" id="nc-mode">
+              <option value="builtin">用自带 NapCat 一键部署 + 手机扫码登录（默认）</option>
+              <option value="snowluma">一键部署 SnowLuma（低风控 · 接管官方 QQ · 长期挂机推荐）</option>
+              <option value="existing">使用服务器上已登录好的 QQ 机器人框架（不扫码、不装 NapCat）</option>
+            </select>
+          </label>
+        </div>
+        <p class="sub" style="margin:-4px 0 10px">「SnowLuma」= 免费版低风控方案：接管服务器上<b>官方电脑 QQ</b>的正常会话转成 OneBot，QQ 本身一直在官方客户端里正常登录，不容易触发 168 风控；支持一键部署（优先国内镜像源）。「使用已有框架」= 直接连接你服务器上已登录好的其它 OneBot v11 框架（如其它 NapCat / Lagrange / 已有的 SnowLuma），填 WS 地址和 Token 即可。</p>
+        <div class="nc-steps" id="nc-steps">
+          <div class="nc-step" data-step="1"><i>1</i><span>一键部署 QQ 机器人（很小）</span></div>
+          <div class="nc-step" data-step="2"><i>2</i><span>装好 QQ 并扫码登录</span></div>
+          <div class="nc-step" data-step="3"><i>3</i><span>自动连接完成</span></div>
+        </div>
+        <div id="nc-body" class="nc-body"><div class="nc-muted">正在读取状态…</div></div>
+        <details class="nc-adv">
+          <summary>高级选项（一般不用动）</summary>
+          <div class="row">
+            <label class="f">下载源
+              <select data-path="napcat.source" id="nc-source"><option value="auto">自动选择（推荐）</option></select>
+            </label>
+            <label class="f">安装目录（留空 = 程序旁边的 napcat 文件夹）
+              <input type="text" data-path="napcat.install_dir" placeholder="留空即可，默认在程序旁边">
+            </label>
+            <label class="f">QQ 程序路径（留空 = 自动检测）
+              <input type="text" data-path="napcat.qq_path" placeholder="一般不用填，会自动找到 QQNT\QQ.exe">
+            </label>
+          </div>
+          <label class="chk" style="margin-top:8px"><input type="checkbox" data-path="napcat.auto_recover"><span>挂机掉线自动恢复（QQ 被踢下线或机器人退出时，自动重启 NapCat 并快速登录，默认开启）</span></label>
+          <label class="f" style="margin-top:8px">密码回退登录（长期挂机强烈建议填：快速登录票据被踢失效时自动用密码重登，不再卡在二维码）
+            <input type="password" data-path="napcat.quick_password_md5" autocomplete="new-password" placeholder="直接输入 QQ 登录密码（或 32 位密码 MD5），留空则只能靠本地票据快速登录">
+            <span style="font-size:12px;color:#888;line-height:1.5">直接填 QQ 密码即可：保存时只在本机算成 MD5 存进 config.json，不保存明文密码，也不会发到任何外部网站。填入并「保存并应用」后会自动重启一次机器人使其生效。若腾讯要求滑块/新设备验证，面板会直接弹出「去验证」链接，点一下完成验证即可，无需扫码。</span>
+          </label>
+          <div class="nc-adv-btns">
+            <button class="btn" type="button" data-nc-action="check">刷新下载源</button>
+            <button class="btn" type="button" data-nc-action="reinstall">重新安装</button>
+            <button class="btn" type="button" data-nc-action="stop">停止 QQ 机器人</button>
+          </div>
+          <pre class="nc-log" id="nc-log"></pre>
+        </details>
+      </section>
+
+      <!-- 状态 -->
+      <section class="card">
+        <h2>运行状态 <span class="tag" id="uptime">—</span></h2>
+        <p class="sub">插件连接、地图在线人数、日志监听与 RCON 是否就绪（每 3 秒自动刷新）。</p>
+        <div class="scroll-x">
+          <table class="stat-table" id="stat-table">
+            <thead><tr><th>地图</th><th>显示名</th><th>插件</th><th>约在线</th><th>日志监听</th><th>RCON</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 功能开关 -->
+      <section class="card">
+        <h2>功能开关 <span class="tag">对应原“机器人插件”面板</span></h2>
+        <p class="sub">控制聊天与各类游戏事件是否转发。修改后点击底部“保存并应用”即时生效。</p>
+        <div class="checks" id="feature-checks"></div>
+        <div class="sub" style="margin:14px 0 6px"><b>「我的信息」卡片显示内容</b>（基础信息始终显示；下面这些<b>默认关闭不显示</b>，但数据仍保存在本地，需要时再打开）</div>
+        <div class="checks" id="myinfo-checks"></div>
+
+        <div style="margin-top:16px;padding-top:12px;border-top:1px dashed var(--line)">
+          <label class="chk" style="max-width:620px;margin-bottom:8px">
+            <input type="checkbox" data-path="ark_update.enabled">
+            <span><b>订阅 ARK 官方更新公告（检测到新版本自动发 QQ 群）</b>——首次只记录当前版本做基线，之后版本变化才播报</span>
+          </label>
+          <div class="row">
+            <label class="f">检测间隔（秒，30~86400）
+              <input type="number" min="30" max="86400" data-path="ark_update.interval_sec" data-num="int">
+            </label>
+            <label class="f">Discord Bot Token（可选）
+              <input type="password" data-path="ark_update.discord_token" placeholder="留空 = 只用免费源（dinoindex + 官方论坛）">
+            </label>
+            <label class="f">Discord 频道 ID（已预填官方 ASA PC 补丁频道）
+              <input type="text" data-path="ark_update.discord_channel_id" placeholder="735188487615283232">
+            </label>
+            <label class="f">SteamCMD 路径（可选）
+              <input type="text" data-path="ark_update.steamcmd_path" placeholder="例如 D:\steamcmd\steamcmd.exe，留空不检测">
+            </label>
+          </div>
+          <div style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+            <button class="btn" style="padding:5px 10px;font-size:12.5px" id="ark-discord-auto-btn" type="button">自动识别我的接收频道</button>
+            <button class="btn" style="padding:5px 10px;font-size:12.5px" id="ark-discord-pick-btn" type="button">从列表选频道</button>
+            <button class="btn" style="padding:5px 10px;font-size:12.5px" id="ark-discord-default-btn" type="button">恢复官方默认</button>
+            <span class="small" id="ark-discord-help">已预填官方补丁频道 735188487615283232；若填 Token 后提示 403/404，说明机器人不在官方大群，点「自动识别」即可</span>
+          </div>
+          <div id="ark-discord-picker" style="display:none;margin-top:6px">
+            <select id="ark-discord-channel-select" style="max-width:100%;width:560px"></select>
+          </div>
+          <div class="checks" style="margin-top:8px">
+            <label class="chk"><input type="checkbox" data-path="ark_update.use_dinoindex"><span>dinoindex 补丁追踪（免费，小版本也能查到）</span></label>
+            <label class="chk"><input type="checkbox" data-path="ark_update.use_forum"><span>官方论坛 Server 帖（免费，大版本）</span></label>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <label class="f">更新公告推送群号（多个群用中英文逗号分隔，例如 123456789, 987654321）
+              <input type="text" class="mono" data-path="ark_update.group_ids" data-list="groups"
+                     placeholder="留空 = 不推送；只推送到这里填写的群，不会发到机器人绑定群">
+            </label>
+          </div>
+          <p class="small" style="margin:4px 0 0" id="ark-groups-hint">—</p>
+          <div class="row" style="margin-top:8px">
+            <label class="f">更新公告语言
+              <select data-path="ark_update.lang">
+                <option value="zh">中文翻译（默认，用内置 ARK 中英名称对照词库）</option>
+                <option value="en">原文（English）</option>
+              </select>
+            </label>
+          </div>
+          <div class="btn-row" style="margin-top:8px">
+            <button class="btn" id="ark-update-check-btn" type="button">立即检测更新</button>
+            <button class="btn" id="ark-update-test-btn" type="button">发最近一次公告到群（测试）</button>
+            <span class="small" id="ark-update-status">—</span>
+          </div>
+          <p class="small" style="margin:6px 0 0">
+            Discord 源是可选的：频道 ID 已预填官方「ASA PC 补丁」频道 <span class="mono">735188487615283232</span>。
+            填入 Discord Bot Token 后，若你的机器人能直接读该频道会立即生效；若提示 403/404（普通机器人加不进官方大群），
+            只需在 Discord 里把官方补丁频道右键「关注(Follow)」到你自己服务器的一个频道，再点上面的「自动识别我的接收频道」，程序会自动把 ID 换成你的接收频道。
+            <b>服务器不需要安装 Discord 客户端</b>，只要能访问 <span class="mono">discord.com</span> 即可；不配 Discord 也能用免费的 dinoindex + 官方论坛。
+          </p>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <label class="f">生物名称语言 <span id="dino-count" style="color:var(--muted)"></span>
+            <select data-path="features.dinosaur_language">
+              <option value="zh">中文（默认）</option>
+              <option value="en">English（英文）</option>
+              <option value="both">中英双语</option>
+            </select>
+          </label>
+          <label class="f">去重时间（秒）— 同一条事件短时间内只发一次
+            <input type="number" min="0" max="120" data-path="features.dedupe_seconds" data-num="int">
+          </label>
+          <label class="f">不转发进游戏的群消息前缀（英文逗号分隔）
+            <input type="text" data-path="features.ignore_prefixes" data-list="comma" placeholder="/, !, ！">
+          </label>
+        </div>
+        <p class="sub" style="margin:2px 0 0">
+          生物名称语言只影响驯服 / 玩家被击杀 / 恐龙被击杀 / 冰冻通知里的龙名（玩家名与部落名保持原样），对应模板占位符 {dino}、{killer}、{species}，未收录的名字原样显示。
+          示例：中文「三相狱犬」· 英文「Cerberax」· 双语「三相狱犬(Cerberax)」；幼年（Juvenile/Baby）与 X- / R- / Tek / Aberrant / Skeletal 等变体会自动换算。
+        </p>
+      </section>
+
+      <!-- 民间汉化补丁更新监控 -->
+      <section class="card" id="hanhua-card">
+        <h2>民间汉化补丁更新监控 <span class="tag">飞书更新日志 · 独立推送群</span></h2>
+        <p class="sub">
+          定时读取飞书「汉化补丁更新日志」文档，识别到新版本时自动把该版本的更新日志发到指定的 QQ 群，并在末尾附上更新文件下载链接。
+          <b>首次检测只记录当前版本做基线，不会发群</b>；之后只有版本号/日期发生变化才推送（发群失败会自动重试）。
+          推送群号与「官方更新公告」「资源分布」完全独立，互不影响。
+        </p>
+        <label class="chk" style="max-width:720px;margin-bottom:8px">
+          <input type="checkbox" data-path="hanhua_update.enabled">
+          <span><b>启用民间汉化补丁更新监控（检测到新版本自动发 QQ 群）</b></span>
+        </label>
+        <div class="row" style="margin-top:8px">
+          <label class="f">检测时间 / 间隔（秒，30~86400，默认 300 秒 = 5 分钟）
+            <input type="number" min="30" max="86400" data-path="hanhua_update.interval_sec" data-num="int">
+          </label>
+          <label class="f">汉化补丁推送群号（多个群用中英文逗号分隔，例如 123456789, 987654321）
+            <input type="text" class="mono" data-path="hanhua_update.group_ids" data-list="groups"
+                   placeholder="留空 = 不推送；只推送到这里填写的群，不会发到机器人绑定群或官方更新群">
+          </label>
+        </div>
+        <p class="small" style="margin:6px 0 0" id="hanhua-groups-hint">—</p>
+        <div class="row" style="margin-top:8px">
+          <label class="f">更新日志链接（飞书 Wiki）
+            <input type="text" class="mono" data-path="hanhua_update.log_url" placeholder="https://my.feishu.cn/wiki/Uoa2wrkEVi7S5skfpZuc2To2nBd">
+          </label>
+          <label class="f">更新文件下载链接（附在推送文案末尾）
+            <input type="text" class="mono" data-path="hanhua_update.file_url" placeholder="https://my.feishu.cn/wiki/ZipZwbSwZipThMkiFrHcibeCn6e">
+          </label>
+        </div>
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn" id="hanhua-update-check-btn" type="button">立即检测汉化补丁</button>
+          <button class="btn" id="hanhua-update-test-btn" type="button">发最新汉化日志到群（测试）</button>
+        </div>
+        <p class="small" style="margin:8px 0 0" id="hanhua-update-status">—</p>
+      </section>
+
+      <!-- 资源分布 / 龙刷新密度图 -->
+      <section class="card" id="maps-card">
+        <h2>资源分布 / 龙刷新密度图 <span class="tag" id="maps-tag">个人 QQ 号即可用</span></h2>
+        <p class="sub" id="maps-intro">
+          在 QQ 群里发送 <span class="mono">/分布 畸变 聚合物</span> 查资源，<span class="mono">/分布 龙国 麒麟</span> 查龙刷新点
+          （<b style="color:#e0381f">红</b> = 刷新最多，<b style="color:#e08a1f">橙</b> = 中等，<b style="color:#2f9e44">绿</b> = 少量），机器人会直接回一张分布图；
+          也可以 <span class="mono">@机器人 龙国 水晶</span>、<span class="mono">@机器人 gd 聚合物</span> 省掉「分布」两个字。
+          地图支持简称（gd 孤岛 / jt 焦土 / mj 灭绝 / 瓦而·瓦儿·瓦盖 = 瓦尔盖罗 / 失落·sld = 失落之地(Lost Colony) / xy·fx·繁星 = 星耀），
+          资源与龙支持俗称（白珍珠 = 硅珍珠、树脂、南巨·南方 = 南方巨兽龙、马纳·玛娜·玛纳·跳跳 = 玛纳迦尔姆、迷龙·变色龙 = 迷影龙、三头犬·三头狗 = 三相狱犬、鸡蛋龙 = 棘弹龙），
+          还收录特殊点位：<span class="mono">瞭望台</span>（仅龙国专属，可分火山瞭望台 / 森林瞭望台 / 雪山·冰川瞭望台，或直接出全部 84 点）、
+          <span class="mono">矿脉 / 元素矿脉</span>（龙国、灭绝、星耀；普通气矿脉/水矿脉照常查）、<span class="mono">空投 / 轨道空投</span>（灭绝、星耀；龙国无空投）、
+          <span class="mono">神器</span>（8 张有神器的地图出全部神器位置图并标中文短名，也可查单个神器如 <span class="mono">/分布 孤岛 免疫神器</span>）。
+          中英文都认。<span class="mono">/地图</span> 看支持的 10 张地图。点位来自 Wikily 并经官方 ARK Wiki / 游戏解包数据校准（龙国瞭望台与矿脉、星耀矿脉与空投、各图神器名单与普通矿脉、刷怪官方补齐），用目前登录的个人 QQ 号（NapCat / OneBot）就能发图，不需要官方机器人审核。
+        </p>
+        <label class="f">资源分布 / 龙刷新 专用群号（多个群用中英文逗号分隔，例如 123456789, 987654321）
+          <input type="text" class="mono" data-path="resource_map.group_ids" data-list="groups"
+                 placeholder="留空 = 任何群都不响应；只有这里填写的群才能用 /分布、@机器人 查询，也是下方「发送到群」的目标群">
+        </label>
+        <p class="small" style="margin:6px 0 4px" id="maps-groups-hint">—</p>
+        <p class="small" style="margin:4px 0 12px" id="maps-status">正在读取…</p>
+        <div id="mapdata-deploy-box" style="display:none;margin:6px 0 12px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--input)"></div>
+
+        <div id="maps-feature-body">
+        <div class="maps-layout">
+          <div class="maps-map-list" id="maps-map-list"></div>
+          <div style="min-width:0">
+            <div class="maps-pickers">
+              <label class="f">资源（生成资源分布图）
+                <select id="maps-res"></select>
+              </label>
+              <label class="f">龙名（生成龙刷新密度图）
+                <input type="text" id="maps-spawn" list="maps-spawn-list" placeholder="例如 岩龙 / Rock Drake" autocomplete="off">
+                <datalist id="maps-spawn-list"></datalist>
+              </label>
+            </div>
+            <div class="btn-row" style="margin-top:8px">
+              <button class="btn" id="maps-gen-res" type="button">生成资源分布图</button>
+              <button class="btn" id="maps-gen-spawn" type="button">生成龙刷新密度图</button>
+              <span class="small" id="maps-hint"></span>
+            </div>
+            <div class="maps-preview">
+              <div class="maps-shot" id="maps-shot"><span class="small">在左边选一张地图，再点上面的「生成」按钮，预览图会显示在这里。</span></div>
+              <div class="maps-preview-side">
+                <div class="maps-caption" id="maps-caption"></div>
+                <label class="f">发送时附加一句话（可选）
+                  <input type="text" id="maps-note" maxlength="80" placeholder="例如：晚上 8 点刷聚合物，大家来采">
+                </label>
+                <div class="btn-row" style="margin-top:2px">
+                  <button class="btn primary" id="maps-send" type="button" disabled>发送当前图到已设置的群</button>
+                  <button class="btn" id="maps-reload" type="button">刷新列表</button>
+                </div>
+                <div class="small" id="maps-send-hint">—</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub" style="margin:16px 0 6px"><b>已生成的图（缓存，可直接发送）</b></div>
+        <div class="maps-cache" id="maps-cache"></div>
+
+        <div class="sub" style="margin:16px 0 6px"><b>最近发送记录</b></div>
+        <ul class="maps-logs" id="maps-logs"></ul>
+        </div>
+      </section>
+
+      <!-- 模板 -->
+      <section class="card">
+        <h2>消息模板</h2>
+        <p class="sub">可用占位符写在花括号里，模板渲染失败不会影响转发；留空则使用默认值。</p>
+        <div id="template-list"></div>
+      </section>
+
+      <!-- 跨服聊天颜色 -->
+      <section class="card" id="color-card">
+        <h2>跨服聊天颜色 <span class="tag">游戏聊天栏里的显示颜色</span></h2>
+        <p class="sub">
+          其它地图玩家看到的跨服聊天，各段文字颜色可在这里自选：地图名、玩家名、部落、消息内容（通过游戏内富文本颜色实现，VIP / 称号颜色不处理）。
+          点色块选颜色，或直接改右边的 RGBA 文本（R,G,B 为 0~255，A 为透明度 0~1，例如 <span class="mono">255,255,0,1</span>）。改完点底部「保存并应用」。
+        </p>
+        <label class="chk" style="max-width:260px; margin-bottom:12px">
+          <input type="checkbox" id="color-enabled" data-path="chat_colors.enabled"><span>启用自定义颜色（关闭后按原样显示）</span>
+        </label>
+        <div class="color-grid" id="color-grid">
+          <div class="color-row">
+            <span class="c-name">地图名颜色</span>
+            <input type="color" class="input-color" id="color-pick-map" value="#ffff00" title="点选地图名颜色">
+            <input type="text" class="mono" id="color-text-map" placeholder="255,255,0,1">
+            <span class="c-preview" id="color-prev-map">[龙域]</span>
+          </div>
+          <div class="color-row">
+            <span class="c-name">玩家名颜色</span>
+            <input type="color" class="input-color" id="color-pick-player" value="#ffffff" title="点选玩家名颜色">
+            <input type="text" class="mono" id="color-text-player" placeholder="255,255,255,1">
+            <span class="c-preview" id="color-prev-player">玩家名</span>
+          </div>
+          <div class="color-row">
+            <span class="c-name">部落颜色</span>
+            <input type="color" class="input-color" id="color-pick-tribe" value="#ff0000" title="点选部落颜色">
+            <input type="text" class="mono" id="color-text-tribe" placeholder="255,0,0,1">
+            <span class="c-preview" id="color-prev-tribe">[部落]</span>
+          </div>
+          <div class="color-row">
+            <span class="c-name">消息内容颜色</span>
+            <input type="color" class="input-color" id="color-pick-message" value="#0080ff" title="点选消息内容颜色">
+            <input type="text" class="mono" id="color-text-message" placeholder="0,128,255,1">
+            <span class="c-preview" id="color-prev-message">你好，世界！</span>
+          </div>
+        </div>
+        <div class="color-preview-box">
+          <div class="small" style="margin-bottom:4px">效果预览（其它地图玩家看到的跨服聊天大致长这样）：</div>
+          <div id="color-preview-line"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="color-reset" type="button">恢复默认颜色</button>
+          <span class="small">颜色只作用于游戏内的跨服聊天显示；QQ 群消息里仍是纯文本。</span>
+        </div>
+      </section>
+
+      <!-- 多 QQ 机器人绑定 -->
+      <section class="card" id="binding-card">
+        <h2>QQ 机器人账号绑定 <span class="tag">可绑多个 QQ 号</span></h2>
+        <p class="sub">
+          服务器上同时登录多个 QQ 机器人号时，每个机器人号在这里占一行：各连各的 OneBot WebSocket 地址、各发各绑定的群。
+          「绑定 QQ」填 0 表示<b>自动识别</b>当前这台机器人实际登录的 QQ 号；填了某个 QQ 号时，如果实际登录的不是它，这条连接会被自动暂停并在下面提示。
+          「目标群号」只填这个机器人要发的群（机器人号需要在那个群里，留 0 表示暂不发送）。
+        </p>
+        <div class="scroll-x">
+          <table class="maps" id="binding-table">
+            <thead><tr>
+              <th>备注名</th><th>OneBot WebSocket 地址</th><th>Access Token（可空）</th>
+              <th>绑定 QQ（0=自动识别）</th><th>目标群号</th><th class="col-en">启用</th><th></th>
+            </tr></thead>
+            <tbody id="binding-rows"></tbody>
+          </table>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="add-binding" type="button">＋ 添加机器人</button>
+          <span class="small">每个 QQ 机器人号需要各自独立的 OneBot WebSocket 端口（例如 3001、3002…）</span>
+        </div>
+        <h2 style="margin-top:14px; font-size:13.5px">实时连接状态</h2>
+        <div class="scroll-x">
+          <table class="stat-table" id="binding-status-table">
+            <thead><tr><th>机器人</th><th>状态</th><th>识别到的登录 QQ</th><th>目标群</th><th>说明</th></tr></thead>
+            <tbody id="binding-status"><tr><td colspan="5" class="small">—</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 地图 -->
+      <section class="card">
+        <h2>地图与日志 <span class="tag">一图一行</span></h2>
+        <p class="sub">
+          「地图标识」必须与插件 <span class="mono">config.json</span> 里的 <span class="mono">MapName</span> 一致；
+          「日志文件」填该地图实例的 <span class="mono">ShooterGame\Saved\Logs\ShooterGame.log</span>，用于解析上下线 / 驯服 / 击杀事件。
+          「显示名」只影响 QQ 消息和跨服聊天里的地图名称。
+          <b>「开服器名字」</b>由日志路径匹配开服器 <span class="mono">Profiles\*.profile</span> 自动识别（如 <span class="mono">Server6 → WE</span>），帮你分清哪个 ServerN 对应开服器标签页里改名的地图；点「按开服器名字填入显示名」可一键把显示名改成 JB / WE 这些名字。
+          RCON 三列用于「定时清野 / 存档」和「群里下线」：<b>留空/填 0 会自动读取该地图实例的 GameUserSettings.ini</b>（RCONPort、ServerAdminPassword），手填则优先使用手填的值。
+        </p>
+        <div class="scroll-x">
+          <table class="maps" id="map-rows-table">
+            <thead><tr>
+              <th>地图标识</th><th>开服器名字</th><th>显示名（QQ 里显示）</th><th>日志文件路径</th>
+              <th>RCON 主机</th><th>RCON 端口</th><th>RCON 密码</th><th class="col-en">启用</th><th></th>
+            </tr></thead>
+            <tbody id="map-rows"></tbody>
+          </table>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="add-map" type="button">＋ 添加地图</button>
+          <button class="btn" id="fill-asm-names" type="button">按开服器名字填入显示名</button>
+          <span class="small">「开服器名字」需先在下方「CrossChat.dll 一键部署」里设置好服务器实例根目录；填完显示名记得点底部「保存并应用」。</span>
+        </div>
+      </section>
+
+      <!-- 定时清野 / 存档 -->
+      <section class="card" id="tasks-card">
+        <h2>定时清野 / 存档（RCON） <span class="tag">清理野生龙 · 自动存档</span></h2>
+        <p class="sub">
+          到点后通过 RCON 对目标地图执行 <span class="mono">DestroyWildDinos</span>（清理野生恐龙，不影响已驯服的龙）和/或 <span class="mono">SaveWorld</span>（存档）。
+          需要该地图开了 RCON 且端口可连（看上面「运行状态」里的 RCON 列是否「就绪」）。可提前在游戏里发倒计时公告。
+        </p>
+        <div class="checks" style="margin-bottom:10px">
+          <label class="chk"><input type="checkbox" data-path="tasks.wipe_enabled"><span>定时清理野生恐龙（DestroyWildDinos）</span></label>
+          <label class="chk"><input type="checkbox" data-path="tasks.save_enabled"><span>定时存档（SaveWorld）</span></label>
+          <label class="chk"><input type="checkbox" data-path="tasks.announce"><span>到点前在游戏里发倒计时公告</span></label>
+        </div>
+        <div class="row">
+          <label class="f">执行方式
+            <select data-path="tasks.mode">
+              <option value="daily">每天固定时刻（每日模式）</option>
+              <option value="interval">每隔一段时间（间隔模式）</option>
+            </select>
+          </label>
+          <label class="f">每日时刻（24 小时制 HH:MM，多选用英文逗号分隔，每日模式用）
+            <input type="text" class="mono" data-path="tasks.daily_times" data-list="comma" placeholder="04:00, 16:00">
+          </label>
+          <label class="f">间隔分钟数（间隔模式用，例如 120 = 每 2 小时）
+            <input type="number" min="1" max="10080" data-path="tasks.interval_minutes" data-num="int">
+          </label>
+        </div>
+        <div class="row">
+          <label class="f">提前公告分钟（英文逗号分隔，例如 10, 5, 1）
+            <input type="text" class="mono" data-path="tasks.announce_minutes" data-list="commaint" placeholder="10, 5, 1">
+          </label>
+          <label class="f">生效地图（全部地图，或单独选某张地图立即清龙 / 存档测试）
+            <select data-path="tasks.target" id="task-target"></select>
+          </label>
+        </div>
+        <div class="row">
+          <label class="f">清野倒计时公告文案（{minutes} 会替换成剩余分钟）
+            <input type="text" data-path="tasks.wipe_text" placeholder="【系统】野生恐龙清理还有 {minutes} 分钟，请注意收龙！">
+          </label>
+          <label class="f">存档倒计时公告文案（{minutes} 会替换成剩余分钟）
+            <input type="text" data-path="tasks.save_text" placeholder="【系统】服务器即将存档，还有 {minutes} 分钟。">
+          </label>
+        </div>
+        <div style="border-top:1px dashed var(--line); margin:12px 0 8px; padding-top:10px">
+          <div class="checks" style="margin-bottom:8px">
+            <label class="chk"><input type="checkbox" data-path="save_backup.enabled"><span>存档时把存档文件额外备份到指定目录（复制该实例的 .ark 存档，可用于自行回档）</span></label>
+          </div>
+          <div class="row">
+            <label class="f">存档备份目录（填完整绝对路径，例如 D:\CrossChatBackups；程序会在里面建 CrossChatAutoSaves 子文件夹）
+              <input type="text" class="mono" data-path="save_backup.dir" placeholder="D:\CrossChatBackups">
+            </label>
+            <label class="f">自动删除超过多少天的旧备份（天；只删本程序在 CrossChatAutoSaves 里创建的 CrossChat_*.ark）
+              <input type="number" min="1" max="3650" data-path="save_backup.keep_days" data-num="int">
+            </label>
+          </div>
+          <label class="chk" style="border-color:#fca5a5; background:#fef2f2; color:#b91c1c; align-items:flex-start">
+            <input type="checkbox" data-path="save_backup.auto_delete_enabled" style="margin-top:3px">
+            <span><b>⚠️ 危险操作，请谨慎开启：自动删除旧存档备份（删除后不可恢复！）</b><br>
+            只会删除上面备份目录下 <span class="mono">CrossChatAutoSaves</span> 里、<b>本程序自动备份生成</b>且文件名形如 <span class="mono">CrossChat_名称_YYYYMMDD-HHMMSS.ark</span>、超过保留天数的文件。
+            <b>不会删除</b>游戏自身的存档（<span class="mono">SavedArks</span> 里的 .ark）、开服器 / ARK Server Manager 的 <span class="mono">*.arkrbf</span> 或其它任何软件的备份文件（名字不符合上述格式的一律不动）。默认关闭。</span>
+          </label>
+          <div class="small" style="margin-top:6px">
+            备份时机：每次存档（定时存档或点「立即存档」）在 RCON 执行 <span class="mono">SaveWorld</span> 成功后，自动复制该地图实例
+            <span class="mono">ShooterGame\Saved\SavedArks\*.ark</span> 到 <span class="mono">&lt;备份目录&gt;\CrossChatAutoSaves\&lt;地图标识&gt;\</span>。
+            每个 .ark 通常 100MB 以上（随地图变大），开启前请确认备份盘空间充足；游戏自身的 <span class="mono">*.arkrbf</span> 轮转备份不参与复制和删除。
+          </div>
+        </div>
+        <div id="tasks-status" class="small" style="margin:8px 0 4px">—</div>
+        <div class="btn-row">
+          <button class="btn" type="button" data-task-run="wipe">立即清理野生恐龙</button>
+          <button class="btn" type="button" data-task-run="save">立即存档</button>
+          <span class="small">上面的开关、时刻等改完需要先点底部「保存并应用」，定时才会按新设置跑；「立即执行」则立刻按已连接的服务器执行一次。</span>
+        </div>
+      </section>
+
+      <!-- 自动开服监控（可选） -->
+      <section class="card" id="autostart-card">
+        <h2>自动开服监控（炸服 / 关服自动开启） <span class="tag">可选 · 默认关闭</span></h2>
+        <p class="sub">
+          <b>两种检测方式互斥（二选一）</b>：
+          <b>① 本机检测（默认）</b>——只按本机开服器（ARK Server Manager）的状态判断，不联网、不需要购买网页面板：
+          <b style="color:#16a34a">🟢 绿 = 运行中</b>（<span class="mono">ArkAscendedServer.exe</span> 进程在、日志已出现 <span class="mono">advertising for join</span>）、
+          <b style="color:#b45309">🟡 黄 = 正在开服中 / 正在关闭中</b>（进程在但还没广播加入，或日志末尾出现关闭/保存标记）、
+          <b style="color:#dc2626">🔴 红 = 没开服</b>（没有该实例的进程）。检测到红时只能发 QQ 群停服提醒（本机检测不会去点开服器按钮）。
+          <b>② 网页面板 API（可选 · 收费功能）</b>——「小灰灰 web 管理」是别人的付费功能，<b>只有你自己购买了并在开服器里开启后</b>才选这个方式；
+          选了它就<b>只查网页面板</b>（<span class="mono">GET /api/servers</span>、发现已停止时 <span class="mono">POST /api/server/start?id=…</span> 自动开服），
+          <b>不会再检测本机开服器</b>。小灰灰 web 管理网页的网址和网页管理员密码<b>默认留空，必须自己填写</b>。
+          不勾选「启用」时不会检测、也不会访问任何面板；勾选并点底部「保存并应用」后立即生效。
+        </p>
+        <div class="checks" style="margin-bottom:10px">
+          <label class="chk"><input type="checkbox" data-path="auto_start.enabled" id="as-enabled"><span>启用自动开服监控（默认按本机开服器检测 🟢🟡🔴）</span></label>
+          <label class="chk"><input type="checkbox" data-path="auto_start.notify_group"><span>检测到「已停止 / 红」时发 QQ 群停服提醒（模板「停服提醒」）</span></label>
+        </div>
+        <div class="row">
+          <label class="f">检测方式（二选一：本机检测 不联网；网页面板 是收费功能，选了它就不再检测本机开服器）
+            <select data-path="auto_start.mode" id="as-mode">
+              <option value="local">本机检测（默认：检测开服器进程 + 日志，绿/黄/红，不联网）</option>
+              <option value="panel">网页面板 API（可选收费功能：小灰灰 web 管理，需自己填写地址和密码）</option>
+            </select>
+          </label>
+          <label class="f">只监控这些服务器名（留空 = 全部；可填开服器 profile 名如 JB/WE、地图标识、显示名，多个用英文逗号分隔）
+            <input type="text" class="mono" data-path="auto_start.only_names" data-list="comma" placeholder="留空 = 全部服务器">
+          </label>
+        </div>
+        <div class="row">
+          <label class="f">小灰灰 web 管理网页的网址（仅「网页面板 API」方式需要，需填写小灰灰 web 管理网页的网站；默认留空）
+            <input type="text" class="mono" data-path="auto_start.base_url" placeholder="填写小灰灰 web 管理网页的网站">
+          </label>
+          <label class="f">网页管理员密码 / key（仅「网页面板 API」方式需要，自己填写；面板登录用的管理员密码）
+            <input type="password" data-path="auto_start.key" autocomplete="new-password" placeholder="自己填写网页管理员密码">
+          </label>
+        </div>
+        <div class="row">
+          <label class="f">检测间隔（秒，最小 2）
+            <input type="number" min="2" max="3600" data-path="auto_start.interval_sec" data-num="int">
+          </label>
+          <label class="f">同一服务器两次自动开启最小间隔（秒，冷却）
+            <input type="number" min="0" max="86400" data-path="auto_start.start_cooldown_sec" data-num="int">
+          </label>
+          <label class="f">请求超时（秒）
+            <input type="number" min="1" max="60" data-path="auto_start.request_timeout_sec" data-num="int">
+          </label>
+        </div>
+        <div id="autostart-status" class="small" style="margin:8px 0 4px">—</div>
+        <div class="btn-row">
+          <button class="btn" id="autostart-check-btn" type="button">立即检测一次</button>
+          <span class="small">「立即检测一次」会按<b>当前面板里填写的设置</b>立刻检测一轮（不用先保存，方便测试填的网址 / 密码是否可用）；这次测试<b>只检测、不会自动开服、也不会发停服提醒</b>。确认没问题后请点底部「保存并应用」。</span>
+        </div>
+      </section>
+
+      <!-- 游戏插件部署 -->
+      <section class="card" id="plugin-card">
+        <h2>游戏插件 CrossChat.dll 一键部署 <span class="tag">装到各服务器实例</span></h2>
+        <p class="sub">
+          把 <span class="mono">CrossChat.dll</span> 一键装到各服务器实例的
+          <span class="mono">ShooterGame\Binaries\Win64\ArkApi\Plugins\CrossChat\</span>（同时写入 <span class="mono">CrossChat.dll.arkapi</span>、<span class="mono">PluginInfo.json</span>，缺少时自动生成插件 <span class="mono">config.json</span>）。
+          <b>程序已内置编译好的 CrossChat.dll，无需编译、无需上传</b>：点「🔍 自动寻找服务器路径」会自动找出开服器存放各实例的文件夹并填好，再点「一键部署到各服务器实例」，然后重启各游戏实例即可。
+        </p>
+        <div id="plugin-status"><div class="small">正在读取…</div></div>
+        <div class="row" style="margin-top:10px">
+          <label class="f">服务器实例根目录（放各服务器实例的文件夹，如 D:\asmdata\Servers；不确定就点下面「自动寻找服务器路径」）
+            <input type="text" class="mono" data-path="servers_root" placeholder="点下方「🔍 自动寻找服务器路径」或手动填写，如 D:\asmdata\Servers">
+          </label>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="plugin-discover-btn" type="button">🔍 自动寻找服务器路径</button>
+          <button class="btn" id="plugin-refresh-btn" type="button">刷新状态</button>
+          <button class="btn primary" id="plugin-deploy-btn" type="button">一键部署到各服务器实例</button>
+        </div>
+        <div id="plugin-discover-result"></div>
+        <div class="btn-row" style="margin-top:6px">
+          <input type="file" id="plugin-file" accept=".dll" style="max-width:250px">
+          <button class="btn" id="plugin-upload-btn" type="button">⬆ 上传 CrossChat.dll（替换用，一般不用）</button>
+        </div>
+        <div id="plugin-deploy-result"></div>
+        <details class="nc-adv">
+          <summary>DLL 怎么来？（已内置，一般不用管）</summary>
+          <ul class="nc-list nc-small">
+            <li>程序已内置用 AsaApi 2.11 / MSVC x64 编译好的 <span class="mono">CrossChat.dll</span>（打包在 exe 里，也会随程序目录附一份），直接点「一键部署」即可</li>
+            <li>只有改了插件源码想换新版本时才需要重新编译：推送项目到 GitHub 后在 Actions 运行 <span class="mono">build-crosschat-plugin</span>，或用 VS2022 编译 <span class="mono">plugin/CMakeLists.txt</span>（产物在 <span class="mono">plugin/build/Release/CrossChat.dll</span>），再在上方选择文件上传</li>
+            <li>服务器上每个游戏实例必须已安装 AsaApi（即存在 <span class="mono">ShooterGame\Binaries\Win64\ArkApi</span> 目录），没有的实例会跳过</li>
+            <li>部署后需要重启对应地图服务器（或等 AsaApi 重载插件）才会生效；插件 <span class="mono">config.json</span> 首次部署时按面板的接入端口 / Token 自动生成</li>
+          </ul>
+        </details>
+      </section>
+
+      <!-- 运行日志 -->
+      <section class="card" id="log-card">
+        <h2>运行日志 <span class="tag">排查报错用</span></h2>
+        <p class="sub">
+          程序运行时的连接、报错、定时任务、群内下线等记录都在这里（文件 <span class="mono">logs\crosschat.log</span>，自动轮转）。
+          在服务器上测试如果出错，点「下载日志」把文件发给开发者即可定位问题。
+        </p>
+        <div class="btn-row" style="margin-top:0">
+          <select class="inline" id="log-lines">
+            <option value="200">最后 200 行</option>
+            <option value="400" selected>最后 400 行</option>
+            <option value="1000">最后 1000 行</option>
+            <option value="2000">最后 2000 行</option>
+          </select>
+          <button class="btn" id="log-refresh" type="button">刷新日志</button>
+          <button class="btn primary" id="log-download" type="button">⬇ 下载日志文件</button>
+        </div>
+        <pre class="log-view" id="log-view">点「刷新日志」查看…</pre>
+        <div class="log-meta" id="log-meta"></div>
+      </section>
+
+      <!-- 连接设置 -->
+      <section class="card">
+        <h2>连接设置</h2>
+        <p class="sub">插件接入端口需与插件 <span class="mono">config.json</span> 的 <span class="mono">HubPort</span> 一致；修改后自动重新监听。QQ 机器人的连接与群号在各自的「QQ 机器人账号绑定」里设置。</p>
+        <div class="row">
+          <label class="f">插件接入 IP<input type="text" data-path="hub.host" placeholder="127.0.0.1"></label>
+          <label class="f">插件接入端口<input type="number" data-path="hub.port" data-num="int"></label>
+          <label class="f">插件接入 Token（可留空）<input type="password" data-path="hub.token" autocomplete="new-password"></label>
+        </div>
+        <div class="row">
+          <label class="f">面板监听 IP<input type="text" data-path="web.host" placeholder="127.0.0.1"></label>
+          <label class="f">面板端口<input type="number" data-path="web.port" data-num="int"></label>
+          <label class="f">面板访问密码（留空则不需要）<input type="password" data-path="web.password" autocomplete="new-password"></label>
+        </div>
+      </section>
+    </div>
+
+    <!-- 实时动态 -->
+    <aside>
+      <section class="card" style="position: sticky; top: 16px;">
+        <h2>实时动态</h2>
+        <p class="sub">最近的游戏聊天、群消息、事件与连接日志。</p>
+        <div class="feed" id="feed"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div class="savebar">
+  <div class="inner">
+    <span class="msg" id="save-msg">正在加载…</span>
+    <button class="btn" id="btn-test" type="button">发送测试消息到群</button>
+    <button class="btn primary" id="btn-save" type="button">保存并应用</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="login" id="login">
+  <div class="box">
+    <h3>需要访问密码</h3>
+    <label class="f">管理面板密码
+      <input type="password" id="login-pwd" autocomplete="current-password">
+    </label>
+    <div style="margin-top:12px; display:flex; gap:8px; justify-content:flex-end;">
+      <button class="btn primary" id="login-btn" type="button">进入</button>
+    </div>
+  </div>
+</div>
+
+<div class="login" id="update-modal">
+  <div class="box" style="width:min(600px,94vw);max-height:88vh;overflow:auto">
+    <h3 style="display:flex;justify-content:space-between;align-items:center">
+      <span>软件更新 · 更好的聊天互通</span>
+      <button class="btn" id="update-close" type="button" style="padding:3px 10px">关闭</button>
+    </h3>
+    <div id="update-body">正在读取更新信息…</div>
+    <div class="btn-row" style="justify-content:flex-end;margin-top:12px">
+      <button class="btn" id="update-recheck" type="button">重新检查</button>
+      <button class="btn primary" id="update-apply" type="button" style="display:none">一键下载安装</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const FEATURES = [
+  ["game_chat_to_qq", "游戏聊天发送到群"],
+  ["qq_to_game", "群聊天发送到游戏"],
+  ["cross_map_chat", "跨地图聊天互通"],
+  ["join_leave", "上线下线通知"],
+  ["tame", "驯服恐龙通知"],
+  ["tame_tribe_dedupe", "同部落驯服防刷屏"],
+  ["tame_batch", "驯服攒批播报"],
+  ["player_death", "玩家被击杀通知"],
+  ["dino_killed", "己方恐龙被击杀通知"],
+  ["dino_killed_by_tribe", "自己人杀自己龙也要通知（同部落玩家击杀己方恐龙，默认关闭）"],
+  ["tame_show_tribe", "驯服通知显示部落名（如「XX部落的迪亚波罗 驯服了 熔焰龙」，默认关闭）"],
+  ["freeze", "冰冻（收龙）通知"],
+  ["server_started", "开服提醒（服务器启动完成时发 QQ 群）"],
+  ["resource_map", "资源分布 / 龙刷新密度图查询（/分布 查资源和龙，@机器人 可省略「分布」；仅限下方「资源分布」里填写的群号可用）"],
+  ["tail_from_end", "只读取启动后的新日志"],
+];
+const MY_INFO_FIELDS = [
+  ["my_info_show_tribe_id", "显示 部落ID"],
+  ["my_info_show_steam_id", "显示 SteamID"],
+  ["my_info_show_bind_method", "显示 绑定方式"],
+  ["my_info_show_bind_time", "显示 绑定时间"],
+  ["my_info_show_location", "显示 归属地"],
+];
+const TEMPLATES = [
+  ["game_chat_to_qq", "游戏 → QQ 聊天", "{map} 地图名 · {player} 玩家 · {message} 内容 · {eos}"],
+  ["cross_map_message", "跨地图显示（游戏聊天栏正文）", "{tribe} · {map} · {message} · {player} —— 发言人固定显示玩家名（纯文本，游戏不解析发言人里的颜色标签），地图/部落/消息上色后放正文；{tribe} 形如 [部落名]，{map} 形如 [地图名]；默认 {tribe}{map}: {message}"],
+  ["qq_to_game_message", "QQ → 游戏消息", "{name} 群昵称 · {message} 内容 —— 发言人固定显示「QQ群」，群昵称与内容上色后放正文；默认 {name}: {message}"],
+  ["join", "上线通知", "{map} · {player}"],
+  ["leave", "下线通知", "{map} · {player}"],
+  ["tame", "驯服通知", "{map} · {player} · {dino} · {level} · {tribe_id}　（{dino} 随“生物名称语言”显示）"],
+  ["player_death", "玩家被击杀", "{map} · {player} · {level} · {tribe} · {killer} · {killer_level}　（{killer} 随“生物名称语言”显示）"],
+  ["dino_killed", "己方恐龙被击杀", "{map} · {owner}（已是「部落名+部落」，如 无敌测试部落）· {dino} · {species} · {level} · {killer} · {killer_level}　（龙名随“生物名称语言”显示；自己人杀自己龙默认不播报）"],
+  ["freeze", "冰冻通知", "{map} · {player} · {dino} · {species} · {level}　（龙名随“生物名称语言”显示）"],
+  ["server_started", "开服提醒", "{map} · {server} —— 日志出现「Server has completed startup and is now advertising for join」后发到 QQ 群（默认 [[{map}]] 服务器已开服，可以进服啦）"],
+  ["server_stopped", "停服提醒", "{map} · {server} · {reason} —— 自动开服监控（本机检测）发现服务器已停止且没能自动开启时发到 QQ 群"],
+];
+const COLOR_KEYS = ["map", "player", "tribe", "message"];
+const DEFAULT_COLORS = { map: "255,255,0,1", player: "255,255,255,1", tribe: "255,0,0,1", message: "0,128,255,1" };
+const RGBA_OK = /^\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*[0-9]+(\.[0-9]+)?)?\s*$/;
+
+let CONFIG = null;
+let dirty = false;
+let formBuilt = false;
+let stateTimer = null;
+let lastBindingsState = null;
+
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function getPath(obj, path) {
+  return path.split(".").reduce((o, k) => (o == null ? o : o[k]), obj);
+}
+function setPath(obj, path, value) {
+  const keys = path.split(".");
+  let cur = obj;
+  for (let i = 0; i < keys.length - 1; i++) {
+    if (typeof cur[keys[i]] !== "object" || cur[keys[i]] === null) cur[keys[i]] = {};
+    cur = cur[keys[i]];
+  }
+  cur[keys[keys.length - 1]] = value;
+}
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+// 群号列表：支持中英文逗号 / 顿号 / 分号 / 空格分隔，去重并只保留像 QQ 群号的数字
+function parseGroupIds(raw) {
+  if (Array.isArray(raw)) return Array.from(new Set(raw.map(x => parseInt(x, 10)).filter(n => Number.isFinite(n) && n >= 10000)));
+  const out = [];
+  for (const piece of String(raw || "").split(/[,，;；、\s]+/)) {
+    const d = piece.replace(/\D/g, "");
+    if (/^[1-9]\d{4,14}$/.test(d) && !out.includes(Number(d))) out.push(Number(d));
+  }
+  return out;
+}
+
+function toast(text, isErr = false) {
+  const el = $("#toast");
+  el.textContent = text;
+  el.classList.toggle("err", isErr);
+  el.classList.add("show");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function password() { return sessionStorage.getItem("cc_pwd") || ""; }
+
+async function api(path, options = {}) {
+  const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
+  if (password()) headers["X-Password"] = password();
+  const resp = await fetch(path, Object.assign({}, options, { headers }));
+  if (resp.status === 401) {
+    showLogin();
+    throw new Error("unauthorized");
+  }
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(data.error || ("HTTP " + resp.status));
+  return data;
+}
+
+function showLogin() {
+  $("#login").classList.add("show");
+  setTimeout(() => $("#login-pwd").focus(), 50);
+}
+
+// ---------------- colors ----------------
+
+function clamp255(n) { n = Number(n); return Number.isFinite(n) ? Math.max(0, Math.min(255, Math.round(n))) : 0; }
+function parseRgba(s) {
+  const parts = String(s || "").split(/[,，]/).map(x => Number(String(x).trim()));
+  if (parts.length >= 3 && parts.slice(0, 3).every(Number.isFinite)) {
+    let a = parts.length >= 4 && Number.isFinite(parts[3]) ? parts[3] : 1;
+    if (a > 1) a = a / 255;
+    return { r: clamp255(parts[0]), g: clamp255(parts[1]), b: clamp255(parts[2]), a: Math.max(0, Math.min(1, a)) };
+  }
+  return { r: 255, g: 255, b: 255, a: 1 };
+}
+function hexToRgb(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
+  if (!m) return { r: 255, g: 255, b: 255 };
+  return { r: parseInt(m[1].slice(0, 2), 16), g: parseInt(m[1].slice(2, 4), 16), b: parseInt(m[1].slice(4, 6), 16) };
+}
+function toHex(c) { return "#" + [c.r, c.g, c.b].map(x => clamp255(x).toString(16).padStart(2, "0")).join(""); }
+function rgbaCss(c) { return `rgba(${clamp255(c.r)},${clamp255(c.g)},${clamp255(c.b)},${Math.round(c.a * 1000) / 1000})`; }
+function formatRgba(c) { return `${clamp255(c.r)},${clamp255(c.g)},${clamp255(c.b)},${Math.round(c.a * 1000) / 1000}`; }
+
+function refreshColorPreview() {
+  for (const key of COLOR_KEYS) {
+    const txt = $("#color-text-" + key).value;
+    const c = parseRgba(txt);
+    $("#color-prev-" + key).style.color = rgbaCss(c);
+    $("#color-pick-" + key).value = toHex(c);
+  }
+  renderColorPreviewLine();
+}
+function renderColorPreviewLine() {
+  const line = $("#color-preview-line");
+  if (!line) return;
+  const enabled = $("#color-enabled").checked;
+  const seg = (key, label, weight) => {
+    const c = parseRgba($("#color-text-" + key).value);
+    const style = enabled ? ` style="color:${rgbaCss(c)};${weight ? "font-weight:600;" : ""}"` : "";
+    return `<span${style}>${esc(label)}</span>`;
+  };
+  // 其它地图玩家看到的格式大致是：[地图] [部落] 玩家名: 消息内容
+  const html = seg("map", "[龙域]", true) + " " + seg("tribe", "[部落]", true) + " " +
+    seg("player", "玩家名", true) + ": " + seg("message", "你好，世界！", false);
+  line.innerHTML = html + (enabled ? "" : `　<span class="small">（自定义颜色已关闭，按原样显示）</span>`);
+}
+function renderColors() {
+  const cc = (CONFIG && CONFIG.chat_colors) || {};
+  for (const key of COLOR_KEYS) {
+    const raw = (cc[key] != null && String(cc[key]).trim()) ? String(cc[key]) : DEFAULT_COLORS[key];
+    const c = parseRgba(raw);
+    $("#color-text-" + key).value = raw;
+    $("#color-pick-" + key).value = toHex(c);
+    $("#color-prev-" + key).style.color = rgbaCss(c);
+  }
+  $("#color-enabled").checked = cc.enabled !== false;
+  renderColorPreviewLine();
+}
+
+// ---------------- bindings ----------------
+
+function renderBindings() {
+  const tbody = $("#binding-rows");
+  tbody.innerHTML = "";
+  const ob = (CONFIG && CONFIG.onebot) || {};
+  let list = Array.isArray(ob.bindings) ? ob.bindings : [];
+  if (!list.length) {
+    list = [{ name: "机器人 1", ws_url: ob.ws_url || "ws://127.0.0.1:3001", access_token: ob.access_token || "", bot_qq: 0, group_id: ob.group_id || 0, enabled: true }];
+  }
+  for (const b of list) addBindingRow(b);
+}
+
+function addBindingRow(b = {}) {
+  const tr = document.createElement("tr");
+  if (b.id) tr.dataset.bid = b.id;
+  tr.innerHTML = `
+    <td><input type="text" data-bind="name" placeholder="机器人 1" value="${esc(b.name || "")}"></td>
+    <td><input type="text" data-bind="ws_url" class="mono" placeholder="ws://127.0.0.1:3001" value="${esc(b.ws_url || "ws://127.0.0.1:3001")}"></td>
+    <td><input type="text" data-bind="access_token" placeholder="没有就留空" value="${esc(b.access_token || "")}"></td>
+    <td><input type="number" data-bind="bot_qq" min="0" placeholder="0=自动识别" value="${Number(b.bot_qq || 0)}"></td>
+    <td><input type="number" data-bind="group_id" min="0" placeholder="123456789" value="${Number(b.group_id || 0)}"></td>
+    <td class="col-en" style="text-align:center"><input type="checkbox" data-bind="enabled" ${b.enabled !== false ? "checked" : ""}></td>
+    <td class="col-del"><button class="icon-btn" type="button" title="删除">✕</button></td>`;
+  tr.querySelector(".icon-btn").addEventListener("click", () => {
+    tr.remove();
+    markDirty();
+  });
+  $("#binding-rows").appendChild(tr);
+}
+
+// ---------------- form rendering ----------------
+
+function renderForm() {
+  // features
+  const fc = $("#feature-checks");
+  fc.innerHTML = "";
+  for (const [key, label] of FEATURES) {
+    if (key === "tame_tribe_dedupe") {
+      const on = !!(CONFIG.features && CONFIG.features[key]);
+      const mins = (CONFIG.features && CONFIG.features.tame_tribe_dedupe_minutes != null) ? CONFIG.features.tame_tribe_dedupe_minutes : 30;
+      const box = document.createElement("div");
+      box.className = "chk";
+      box.style.cssText = "flex-direction:column;align-items:stretch;gap:4px;cursor:default;justify-content:center";
+      box.innerHTML = `<label style="display:flex;align-items:center;gap:9px;margin:0;cursor:pointer" title="同一部落在设定分钟内驯服同一种生物只播报第一次，不同种类分开算"><input type="checkbox" data-path="features.${key}" ${on ? "checked" : ""} style="width:16px;height:16px;accent-color:var(--accent);margin:0;flex:none"><span>${esc(label)}</span></label>`
+        + `<div style="display:flex;align-items:center;gap:4px;padding-left:25px;font-size:12px;color:var(--muted)"><input type="number" min="1" max="10080" data-path="features.tame_tribe_dedupe_minutes" data-num="int" value="${esc(mins)}" style="width:56px;padding:2px 4px;font-size:12px"><span>分钟内同种只播一次</span></div>`;
+      fc.appendChild(box);
+      continue;
+    }
+    if (key === "tame_batch") {
+      const on = !!(CONFIG.features && CONFIG.features[key]);
+      const cnt = (CONFIG.features && CONFIG.features.tame_batch_count != null) ? CONFIG.features.tame_batch_count : 5;
+      const box = document.createElement("div");
+      box.className = "chk";
+      box.style.cssText = "flex-direction:column;align-items:stretch;gap:4px;cursor:default;justify-content:center";
+      box.innerHTML = `<label style="display:flex;align-items:center;gap:9px;margin:0;cursor:pointer" title="全服累计驯服满 N 只合并成一条消息发送，每条前面带 [HH:MM] 现实驯服时间"><input type="checkbox" data-path="features.${key}" ${on ? "checked" : ""} style="width:16px;height:16px;accent-color:var(--accent);margin:0;flex:none"><span>${esc(label)}</span></label>`
+        + `<div style="display:flex;align-items:center;gap:4px;padding-left:25px;font-size:12px;color:var(--muted)"><span>攒满</span><input type="number" min="1" max="1000" data-path="features.tame_batch_count" data-num="int" value="${esc(cnt)}" style="width:56px;padding:2px 4px;font-size:12px"><span>只一起发</span></div>`;
+      fc.appendChild(box);
+      continue;
+    }
+    const wrap = document.createElement("label");
+    wrap.className = "chk";
+    const on = !!(CONFIG.features && CONFIG.features[key]);
+    wrap.innerHTML = `<input type="checkbox" data-path="features.${key}" ${on ? "checked" : ""}><span>${esc(label)}</span>`;
+    fc.appendChild(wrap);
+  }
+  const mc = $("#myinfo-checks");
+  mc.innerHTML = "";
+  for (const [key, label] of MY_INFO_FIELDS) {
+    const wrap = document.createElement("label");
+    wrap.className = "chk";
+    const on = !!(CONFIG.features && CONFIG.features[key]);
+    wrap.innerHTML = `<input type="checkbox" data-path="features.${key}" ${on ? "checked" : ""}><span>${esc(label)}</span>`;
+    mc.appendChild(wrap);
+  }
+  // numeric / text / list fields
+  for (const el of $$("[data-path]")) {
+    if (el.closest("#feature-checks") || el.closest("#myinfo-checks") || el.closest("#template-list") || el.closest("#map-rows") ||
+        el.closest("#binding-rows") || el.closest("#color-grid")) continue;
+    const path = el.dataset.path;
+    const val = getPath(CONFIG, path);
+    if (el.type === "checkbox") el.checked = !!val;
+    else if (el.dataset.list === "comma" || el.dataset.list === "commaint") el.value = Array.isArray(val) ? val.join(", ") : "";
+    else if (el.dataset.list === "groups") el.value = Array.isArray(val) ? val.join(", ") : (val || "");
+    else el.value = val == null ? "" : val;
+  }
+  // templates
+  const tl = $("#template-list");
+  tl.innerHTML = "";
+  for (const [key, label, hint] of TEMPLATES) {
+    const row = document.createElement("div");
+    row.className = "tpl";
+    row.innerHTML = `<div><div class="name">${esc(label)}</div><div class="hint">${esc(hint)}</div></div>`;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "mono";
+    input.dataset.path = "templates." + key;
+    input.value = (CONFIG.templates && CONFIG.templates[key]) || "";
+    row.appendChild(input);
+    tl.appendChild(row);
+  }
+  // maps
+  renderMapRows((CONFIG.maps || []).map(m => Object.assign({}, m)));
+  // colors / bindings / task target datalist
+  renderColors();
+  renderBindings();
+  renderTargetList();
+  refreshGroupHints();
+  formBuilt = true;
+  setDirty(false);
+}
+
+function renderTargetList() {
+  const sel = $("#task-target");
+  if (!sel) return;
+  const cfgTarget = (CONFIG && CONFIG.tasks && CONFIG.tasks.target) || "all";
+  const prev = (sel.value && [...sel.options].some(o => o.value === sel.value)) ? sel.value : cfgTarget;
+  const rows = $$("#map-rows tr").map(tr => {
+    const n = tr.querySelector('[data-map="name"]');
+    const a = tr.querySelector('[data-map="alias"]');
+    return n ? { name: String(n.value || "").trim(), alias: a ? String(a.value || "").trim() : "" } : null;
+  }).filter(m => m && m.name);
+  const seen = new Set();
+  let opts = `<option value="all">全部地图（所有已连接）</option>`;
+  for (const m of rows) {
+    if (seen.has(m.name)) continue;
+    seen.add(m.name);
+    const info = asmNameByMap[m.name] || {};
+    const bits = [];
+    if (info.asm_name) bits.push(info.asm_name);
+    if (m.alias) bits.push(m.alias);
+    bits.push(m.name);
+    opts += `<option value="${esc(m.name)}">${esc(bits.join(" · "))}</option>`;
+  }
+  if (prev && prev !== "all" && !seen.has(prev)) opts += `<option value="${esc(prev)}">${esc(prev)}（当前值）</option>`;
+  if (sel.dataset.opts !== opts) {
+    sel.innerHTML = opts;
+    sel.dataset.opts = opts;
+  }
+  sel.value = prev || "all";
+  if (sel.value !== (prev || "all")) sel.value = "all";
+}
+
+function renderMapRows(maps) {
+  const tbody = $("#map-rows");
+  tbody.innerHTML = "";
+  if (!maps.length) maps = [{ name: "", alias: "", log: "", enabled: true }];
+  for (const m of maps) addMapRow(m);
+}
+
+function addMapRow(m) {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td><input type="text" data-map="name" placeholder="Server2" value="${esc(m.name || "")}"></td>
+    <td><span class="small asm-name" style="white-space:nowrap" title="按日志路径匹配开服器 Profiles\\*.profile 自动识别">—</span></td>
+    <td><input type="text" data-map="alias" placeholder="龙域" value="${esc(m.alias || "")}"></td>
+    <td><input type="text" data-map="log" class="mono" placeholder="D:\\asmdata\\Servers\\Server2\\ShooterGame\\Saved\\Logs\\ShooterGame.log" value="${esc(m.log || "")}"></td>
+    <td><input type="text" data-map="rcon_host" placeholder="127.0.0.1" value="${esc(m.rcon_host || "")}"></td>
+    <td><input type="number" data-map="rcon_port" min="0" placeholder="自动" value="${Number(m.rcon_port || 0) || ""}"></td>
+    <td><input type="text" data-map="rcon_password" placeholder="自动读取" value="${esc(m.rcon_password || "")}"></td>
+    <td class="col-en" style="text-align:center"><input type="checkbox" data-map="enabled" ${m.enabled !== false ? "checked" : ""}></td>
+    <td class="col-del"><button class="icon-btn" type="button" title="删除">✕</button></td>`;
+  tr.querySelector(".icon-btn").addEventListener("click", () => {
+    tr.remove();
+    markDirty();
+  });
+  tr.querySelector('[data-map="name"]').addEventListener("input", () => { renderMapAsmNames(); renderTargetList(); });
+  tr.querySelector('[data-map="alias"]').addEventListener("input", () => { renderMapAsmNames(); renderTargetList(); });
+  $("#map-rows").appendChild(tr);
+}
+
+// 每张地图对应的开服器 profile 名字（如 Server6 -> WE），来自 /api/state 的 maps[].asm_name
+let asmNameByMap = {};
+function renderMapAsmNames() {
+  for (const tr of $$("#map-rows tr")) {
+    const nameEl = tr.querySelector('[data-map="name"]');
+    const cell = tr.querySelector(".asm-name");
+    if (!nameEl || !cell) continue;
+    const name = String(nameEl.value || "").trim();
+    if (!name) { cell.textContent = "—"; cell.title = ""; continue; }
+    const info = asmNameByMap[name];
+    if (info && info.asm_name) {
+      cell.innerHTML = `<span class="badge ok">${esc(info.asm_name)}</span>`;
+      cell.title = `开服器 profile「${info.asm_name}」` + (info.asm_folder ? `，实例文件夹：${info.asm_folder}` : "");
+    } else {
+      cell.textContent = "未匹配";
+      cell.title = "未匹配到开服器 profile：请确认上面「服务器实例根目录」/日志路径正确，并点「保存并应用」刷新";
+    }
+  }
+}
+
+function collectForm() {
+  const cfg = clone(CONFIG);
+  for (const el of $$("[data-path]")) {
+    const path = el.dataset.path;
+    let val;
+    if (el.type === "checkbox") val = el.checked;
+    else if (el.dataset.num === "int") val = parseInt(el.value || "0", 10) || 0;
+    else if (el.dataset.num === "float") val = parseFloat(el.value || "0") || 0;
+    else if (el.dataset.list === "comma") val = el.value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    else if (el.dataset.list === "commaint") val = el.value.split(/[,，\s]+/).map(s => parseInt(s, 10)).filter(n => Number.isFinite(n) && n >= 0);
+    else if (el.dataset.list === "groups") val = parseGroupIds(el.value);
+    else val = el.value;
+    setPath(cfg, path, val);
+  }
+  // maps
+  cfg.maps = $$("#map-rows tr").map(tr => ({
+    name: tr.querySelector('[data-map="name"]').value.trim(),
+    alias: tr.querySelector('[data-map="alias"]').value.trim(),
+    log: tr.querySelector('[data-map="log"]').value.trim(),
+    enabled: tr.querySelector('[data-map="enabled"]').checked,
+    rcon_host: tr.querySelector('[data-map="rcon_host"]').value.trim(),
+    rcon_port: parseInt(tr.querySelector('[data-map="rcon_port"]').value || "0", 10) || 0,
+    rcon_password: tr.querySelector('[data-map="rcon_password"]').value,
+  })).filter(m => m.name);
+  // 同步 map_aliases 以兼容旧字段
+  if (!cfg.map_aliases) cfg.map_aliases = {};
+  for (const m of cfg.maps) { if (m.alias) cfg.map_aliases[m.name] = m.alias; else delete cfg.map_aliases[m.name]; }
+  // bindings
+  cfg.onebot = cfg.onebot || {};
+  cfg.onebot.bindings = $$("#binding-rows tr").map((tr, i) => {
+    const ws = tr.querySelector('[data-bind="ws_url"]').value.trim();
+    if (!ws) return null;
+    return {
+      id: tr.dataset.bid || "",
+      name: tr.querySelector('[data-bind="name"]').value.trim() || ("机器人 " + (i + 1)),
+      enabled: tr.querySelector('[data-bind="enabled"]').checked,
+      ws_url: ws,
+      access_token: tr.querySelector('[data-bind="access_token"]').value,
+      bot_qq: parseInt(tr.querySelector('[data-bind="bot_qq"]').value || "0", 10) || 0,
+      group_id: parseInt(tr.querySelector('[data-bind="group_id"]').value || "0", 10) || 0,
+    };
+  }).filter(Boolean);
+  // 「使用已有 QQ 机器人框架」卡片里的地址/Token/群号同步到第一条绑定
+  const extWsEl = $("#ext-ws");
+  const ncModeEl = $("#nc-mode");
+  if (extWsEl && ncModeEl && ncModeEl.value === "existing") {
+    const ws = extWsEl.value.trim();
+    if (ws) {
+      const tok = ($("#ext-token") || {}).value || "";
+      const gid = parseInt(($("#ext-group") || {}).value || "0", 10) || 0;
+      if (!cfg.onebot.bindings.length) {
+        cfg.onebot.bindings.push({ id: "b1", name: "机器人 1", enabled: true, ws_url: ws, access_token: tok, bot_qq: 0, group_id: gid });
+      } else {
+        Object.assign(cfg.onebot.bindings[0], { ws_url: ws, access_token: tok, group_id: gid });
+      }
+    }
+  }
+  // chat colors
+  cfg.chat_colors = cfg.chat_colors || {};
+  let badColor = false;
+  for (const key of COLOR_KEYS) {
+    const raw = $("#color-text-" + key).value.trim();
+    if (RGBA_OK.test(raw)) cfg.chat_colors[key] = raw;
+    else if (raw) badColor = true;
+  }
+  cfg.chat_colors.enabled = $("#color-enabled").checked;
+  if (badColor) setTimeout(() => toast("颜色格式不对（应像 255,255,0,1），该行已保留原来的颜色"), 900);
+  return cfg;
+}
+
+function setDirty(v) {
+  dirty = v;
+  const msg = $("#save-msg");
+  if (v) { msg.textContent = "有未保存的修改"; msg.classList.add("dirty"); }
+  else { msg.textContent = "所有修改已同步"; msg.classList.remove("dirty"); }
+}
+function markDirty() { setDirty(true); }
+
+// ---------------- status & feed ----------------
+
+function fmtUptime(sec) {
+  sec = Math.max(0, sec | 0);
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  if (d > 0) return `已运行 ${d} 天 ${h} 小时`;
+  if (h > 0) return `已运行 ${h} 小时 ${m} 分`;
+  if (m > 0) return `已运行 ${m} 分 ${s} 秒`;
+  return `已运行 ${s} 秒`;
+}
+function fmtLeft(sec) {
+  sec = Math.max(0, sec | 0);
+  if (sec >= 3600) return Math.floor(sec / 3600) + " 小时 " + Math.floor(sec % 3600 / 60) + " 分";
+  if (sec >= 60) return Math.floor(sec / 60) + " 分 " + (sec % 60) + " 秒";
+  return sec + " 秒";
+}
+
+function renderBindingStatus(list) {
+  const tb = $("#binding-status");
+  if (!tb) return;
+  list = list || [];
+  if (!list.length) {
+    tb.innerHTML = `<tr><td colspan="5" class="small">还没有绑定机器人。点上面「＋ 添加机器人」添加一个 QQ 机器人号并保存。</td></tr>`;
+    return;
+  }
+  tb.innerHTML = list.map(b => {
+    let badge;
+    if (!b.enabled) badge = '<span class="badge na">未启用</span>';
+    else if (b.mismatch) badge = '<span class="badge off">QQ 不一致（已暂停）</span>';
+    else if (b.active) badge = '<span class="badge ok">已连接</span>';
+    else badge = '<span class="badge off">未连接</span>';
+    let qq;
+    if (b.detected_qq) qq = `${esc(b.detected_qq)}${b.nickname ? "（" + esc(b.nickname) + "）" : ""}`;
+    else qq = b.bot_qq ? `未识别（绑定 ${esc(b.bot_qq)}）` : "—";
+    let note = "";
+    if (b.mismatch) note = `实际登录 ${b.detected_qq}，与面板填写的 ${b.bot_qq} 不一致`;
+    else if (b.last_error) note = b.last_error;
+    else if (!b.enabled) note = "该行未启用";
+    else if (!b.active) note = "等待机器人连上 OneBot WebSocket…";
+    else note = "正常";
+    return `<tr>
+      <td>${esc(b.name || b.id)}</td>
+      <td>${badge}</td>
+      <td>${qq}</td>
+      <td>${b.group_id ? esc(b.group_id) : '<span class="small">未设置</span>'}</td>
+      <td class="small">${esc(note)}</td>
+    </tr>`;
+  }).join("");
+}
+
+function renderTasksStatus(t) {
+  const el = $("#tasks-status");
+  if (!el) return;
+  t = t || {};
+  const parts = [];
+  if (t.next_run_text) {
+    parts.push(`<div>⏰ 下次执行：<b>${esc(t.next_run_text)}</b>（约 ${esc(fmtLeft(t.seconds_left || 0))} 后）</div>`);
+  } else {
+    parts.push(`<div>当前没有启用中的定时任务（勾选上面的「定时清理野生恐龙 / 定时存档」并点底部「保存并应用」后生效）。</div>`);
+  }
+  const lr = t.last_result;
+  if (lr) {
+    const lines = (lr.results || []).map(r => {
+      const bk = (r.backup && r.backup.enabled)
+        ? `<div class="small" style="margin:2px 0 0 8px">${r.backup.ok ? "💾 " : "⚠️ "}${esc(r.backup.message || "")}</div>`
+        : "";
+      return `<li>${esc(r.display || r.map || "")}：${r.ok ? "✅" : "❌"} ${esc(r.message || "")}${bk}</li>`;
+    }).join("");
+    parts.push(`<div style="margin-top:6px">上次${lr.scheduled ? "定时" : "手动"}执行「${esc(lr.label || lr.kind || "")}」（${esc(lr.time_text || "")}）：
+      ${lr.ok ? "✅" : "❌"} ${esc(lr.summary || "")}</div>` + (lines ? `<ul class="result-list">${lines}</ul>` : ""));
+  }
+  const html = parts.join("");
+  if (el.dataset.sig !== html) { el.dataset.sig = html; el.innerHTML = html; }
+}
+
+function renderAutoStartStatus(a) {
+  const el = $("#autostart-status");
+  if (!el) return;
+  a = a || {};
+  let html = "";
+  const modeTxt = a.mode_label || "自动";
+  if (!a.enabled) {
+    html = `<span class="badge na">未启用</span> <span class="small">不勾选「启用自动开服监控」时不会检测也不会访问网页面板；当前检测方式：${esc(modeTxt)}。勾选并点底部「保存并应用」后生效。</span>`;
+  } else if (a.last_error) {
+    html = `<span class="badge off">检测异常</span> <span class="small">${esc(a.last_error)}</span>` +
+      (a.last_check_text ? `<span class="small">（上次检测 ${esc(a.last_check_text)}）</span>` : "");
+  } else {
+    const s = a.summary || {};
+    const srcTxt = a.source === "local" ? "本机进程 + 日志检测" : (a.source === "panel" ? "网页面板 API" : "");
+    html = `<span class="badge ${a.running ? "ok" : "na"}">${a.running ? "检测中" : "未在运行"}</span> ` +
+      `<span class="small">检测方式：${esc(modeTxt)}${srcTxt ? " · 实际来源：" + esc(srcTxt) : ""}</span> ` +
+      `<span class="small">${a.last_check_text ? "｜上次检测 " + esc(a.last_check_text) + "：" : "｜等待首次检测："}🟢 运行中 ${Number(s.running || 0)} · 🔴 已停止 ${Number(s.stopped || 0)} · 🟡 启动/关闭中 ${Number(s.other || 0)}</span>`;
+    if (a.mode === "local") {
+      html += `<div class="small" style="margin-top:4px">本机检测只看开服器状态（不联网）；发现 🔴 只能发 QQ 停服提醒，不会自动开服。要自动开服请改选「网页面板 API」（收费功能，自行填写地址与密码）。</div>`;
+    }
+  }
+  if (a.enabled && a.panel_note) {
+    html += `<div class="small" style="margin-top:4px">⚠️ 网页面板不可用（${esc(a.panel_note)}），本次已按本机检测。</div>`;
+  }
+  const servers = a.servers || [];
+  if (servers.length) {
+    const dot = (st) => st === "Running" ? "🟢" : (st === "Stopped" ? "🔴" : "🟡");
+    html += `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">` + servers.map(s => {
+      const st = s.status || "";
+      let badgeHtml;
+      if (st === "Running") badgeHtml = `<span class="badge ok" title="${esc(s.status + (s.detail ? "：" + s.detail : ""))}">${dot(st)} ${esc(s.name)} · ${esc(s.label || st)}</span>`;
+      else if (st === "Stopped") badgeHtml = `<span class="badge off" title="${esc(s.status + (s.detail ? "：" + s.detail : ""))}">${dot(st)} ${esc(s.name)} · ${esc(s.label || st)}</span>`;
+      else badgeHtml = `<span class="badge" style="background:#fef3c7;color:#b45309" title="${esc(s.status + (s.detail ? "：" + s.detail : ""))}">${dot(st)} ${esc(s.name)} · ${esc(s.label || st)}</span>`;
+      return badgeHtml;
+    }).join("") + `</div>`;
+  }
+  const act = a.last_action;
+  if (act) {
+    html += `<div class="small" style="margin-top:6px">${act.ok ? "✅" : "❌"} 上次自动开服（${esc(act.time_text || "")}）[${esc(act.name || "")}]：${esc(act.message || "")}</div>`;
+  }
+  if (el.dataset.sig !== html) { el.dataset.sig = html; el.innerHTML = html; }
+}
+
+function renderPluginStatus(p) {
+  const el = $("#plugin-status");
+  if (!el) return;
+  p = p || {};
+  const kb = (n) => (Number(n || 0) / 1024).toFixed(0) + " KB";
+  let html = "";
+  const builtinDll = p.dll_found && /_MEI[^\\/]*[\\/]CrossChat\.dll$/i.test(p.dll_path || "");
+  html += `<div class="kv">${p.dll_found
+    ? `<span class="badge ok">DLL 已就绪${builtinDll ? "（程序内置）" : ""}</span>` +
+      (builtinDll ? `<span class="mono">CrossChat.dll</span>` : `<span class="mono">${esc(p.dll_path)}</span>`) +
+      `<span class="small">（${esc(kb(p.dll_size))}）</span>`
+    : `<span class="badge off">未找到 CrossChat.dll</span><span class="small">请在下方选择 DLL 上传，或把它放到程序旁边</span>`}</div>`;
+  if (!p.root) {
+    html += `<div class="kv"><span class="badge na">未设置实例根目录</span><span class="small">点下方「🔍 自动寻找服务器路径」即可；也可以手动填放各实例的文件夹（如 D:\\asmdata\\Servers）</span></div>`;
+  } else if (!p.root_exists) {
+    html += `<div class="kv"><span class="badge off">目录不存在</span><span class="mono">${esc(p.root)}</span><span class="small">请检查路径，或点下方「🔍 自动寻找服务器路径」</span></div>`;
+  } else {
+    html += `<div class="kv"><span class="badge ok">实例根目录</span><span class="mono">${esc(p.root)}</span></div>`;
+  }
+  const inst = p.instances || [];
+  if (inst.length) {
+    html += `<div class="scroll-x"><table class="stat-table"><thead><tr><th>服务器实例</th><th>ArkApi</th><th>CrossChat 插件</th><th>插件在线</th></tr></thead><tbody>` +
+      inst.map(it => `<tr>
+        <td class="mono">${esc(it.name)}</td>
+        <td>${it.arkapi ? '<span class="badge ok">已安装</span>' : '<span class="badge na">没有</span>'}</td>
+        <td>${it.installed ? `<span class="badge ok">已部署（${esc(kb(it.dll_size))}）</span>` : '<span class="badge na">未安装</span>'}</td>
+        <td>${it.plugin_online ? '<span class="badge ok">在线</span>' : '<span class="badge na">离线</span>'}</td>
+      </tr>`).join("") + `</tbody></table></div>`;
+  } else if (p.root_exists) {
+    html += `<div class="small" style="margin-top:6px">在根目录下没有找到包含 <span class="mono">ShooterGame\\Binaries\\Win64</span> 的服务器实例文件夹（这里要填放各实例的文件夹，不是开服器程序目录或存档目录）。请点「🔍 自动寻找服务器路径」试试。</div>`;
+  }
+  if (p.error) html += `<div class="small" style="color:var(--danger)">${esc(p.error)}</div>`;
+  if (el.dataset.sig !== html) { el.dataset.sig = html; el.innerHTML = html; }
+}
+
+function renderDeployResult(r) {
+  const el = $("#plugin-deploy-result");
+  if (!el) return;
+  if (!r || !Array.isArray(r.results)) { el.innerHTML = ""; return; }
+  el.innerHTML = `<div class="small" style="margin-top:8px">上次部署结果（${esc(new Date().toLocaleTimeString())}）：</div>` +
+    `<ul class="result-list">` + r.results.map(x =>
+      `<li>${x.ok ? "✅" : "❌"} ${esc(x.name)}：${esc(x.message || "")}${x.ok ? "" : "（可查看下方运行日志了解原因）"}</li>`).join("") +
+    `</ul>`;
+}
+
+function updateStatus(state) {
+  // pills
+  const qq = state.onebot || {};
+  const bindings = state.onebot_bindings || [];
+  const enabledList = bindings.filter(b => b.enabled);
+  const activeCount = enabledList.filter(b => b.active).length;
+  $("#dot-qq").className = "dot " + ((activeCount > 0 || qq.connected) ? "on" : "off");
+  $("#pill-qq").textContent = enabledList.length
+    ? `QQ 机器人 ${activeCount}/${enabledList.length} 已连接`
+    : (qq.connected ? "QQ 机器人已连接" : "QQ 机器人未连接");
+  $("#dot-hub").className = "dot " + (state.maps.some(m => m.plugin_online) ? "on" : "off");
+  $("#pill-hub").textContent = `游戏插件 ${state.maps.filter(m => m.plugin_online).length}/${state.maps.length}`;
+  const groups = Array.from(new Set(bindings.filter(b => b.enabled && b.group_id).map(b => b.group_id)));
+  $("#pill-group").textContent = groups.length ? "群号 " + groups.join(" / ") : "群号 未设置";
+  $("#pill-group").title = groups.length ? "各机器人绑定的目标群" : "还没有设置目标群号";
+  $("#ver").textContent = "v" + (state.version || "");
+  if (state.update) updateUpdatePill(state.update);
+  $("#uptime").textContent = fmtUptime(state.uptime);
+  const dc = $("#dino-count");
+  if (dc) dc.textContent = state.dinosaur_names && state.dinosaur_names.count ? `已收录 ${state.dinosaur_names.count} 种生物` : "";
+
+  // map table
+  asmNameByMap = {};
+  for (const m of (state.maps || [])) if (m && m.name) asmNameByMap[m.name] = m;
+  renderMapAsmNames();
+  renderTargetList();
+  const tbody = $("#stat-table tbody");
+  if (!state.maps.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="color:var(--muted)">尚未配置地图。插件连上后会自动出现在这里，也可以点下方「添加地图」并填写日志路径。</td></tr>`;
+  } else {
+    tbody.innerHTML = state.maps.map(m => {
+      const plugin = m.plugin_online ? `<span class="badge ok">已连接${m.plugin_connections > 1 ? " ×" + m.plugin_connections : ""}</span>` : `<span class="badge off">未连接</span>`;
+      const log = m.log ? (m.enabled ? `<span class="badge ok">监听中</span>` : `<span class="badge na">已停用</span>`) : `<span class="badge na">未配置</span>`;
+      const rcon = m.rcon || {};
+      const rconCell = rcon.ready
+        ? `<span class="badge ok" title="${esc(rcon.message || "")}">就绪${rcon.port ? " :" + esc(rcon.port) : ""}</span>`
+        : `<span class="badge na" title="${esc(rcon.message || "未配置 RCON")}">未就绪</span>`;
+      return `<tr>
+        <td>${esc(m.name)}${m.asm_name ? ` <span class="badge na" title="开服器名字">${esc(m.asm_name)}</span>` : ""}</td>
+        <td>${esc(m.display || m.name)}</td>
+        <td>${plugin}</td>
+        <td>${m.plugin_online ? (m.online_count > 0 ? "约 " + m.online_count + " 人" : "—") : "—"}</td>
+        <td>${log}</td>
+        <td>${rconCell}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  // bindings status
+  const bindSig = JSON.stringify(bindings);
+  if (bindSig !== lastBindingsState) { lastBindingsState = bindSig; renderBindingStatus(bindings); }
+
+  renderTasksStatus(state.tasks || {});
+  renderAutoStartStatus(state.auto_start || {});
+  renderArkUpdate(state.ark_update || {});
+  renderHanhuaUpdate(state.hanhua_update || {});
+  renderPluginStatus(state.plugin || {});
+  const logs = state.logs || {};
+  if (logs.file && $("#log-meta") && !$("#log-meta").textContent) {
+    $("#log-meta").textContent = `日志文件：${logs.file}`;
+  }
+
+  // feed
+  const feed = $("#feed");
+  const items = (state.events || []).slice().reverse();
+  if (!items.length) {
+    feed.innerHTML = `<div style="color:var(--muted);padding:8px 2px">暂无动态</div>`;
+  } else {
+    feed.innerHTML = items.map(ev =>
+      `<div class="item"><time>${esc(ev.time)}</time><span class="txt k-${esc(ev.kind)}">${esc(ev.text)}</span></div>`
+    ).join("");
+  }
+
+  updateNapcat(state.napcat || {}, state);
+}
+
+// ---------------- QQ 机器人一键安装卡片 ----------------
+
+let ncSig = "";
+let slSig = "";
+let lastNcArgs = null;
+
+function updateNapcat(nc, state) {
+  const body = $("#nc-body");
+  if (!body) return;
+  lastNcArgs = { nc: nc || {}, state: state || {} };
+  const wantMode = ($("#nc-mode") && $("#nc-mode").value) || nc.mode || "builtin";
+  const advEl = document.querySelector("#napcat-card details.nc-adv");
+  if (wantMode === "snowluma") {
+    const stepsEl = $("#nc-steps");
+    if (stepsEl) stepsEl.style.display = "none";
+    if (advEl) advEl.style.display = "none";
+    const tag = $("#nc-tag");
+    if (tag) tag.textContent = "SnowLuma · 低风控方案";
+    renderSnowlumaCard((state && state.snowluma) || {}, state || {});
+    return;
+  }
+  if (advEl) advEl.style.display = "";
+  const phase = nc.phase || "idle";
+  const isExternal = phase === "external";
+  const connected = phase === "connected" || (isExternal && !!nc.connected);
+  const stepsEl = $("#nc-steps");
+  if (stepsEl) stepsEl.style.display = isExternal ? "none" : "";
+
+  // 顶部三步指示
+  let activeStep = 1;
+  if (connected) activeStep = 4;
+  else if (["waiting_login", "launching", "installed", "need_qq"].includes(phase)) activeStep = 2;
+  else if (["checking", "downloading", "extracting", "installing"].includes(phase) || nc.busy) activeStep = 1;
+  for (const el of $$("#nc-steps .nc-step")) {
+    const n = Number(el.dataset.step);
+    el.classList.toggle("done", n < activeStep || connected);
+    el.classList.toggle("active", !connected && n === activeStep);
+  }
+
+  // 下载源下拉框（高级选项）
+  const sel = $("#nc-source");
+  if (sel && Array.isArray(nc.sources) && nc.sources.length) {
+    const srcSig = nc.sources.map(s => s.repo + "|" + (s.ok ? s.tag : "x")).join(",");
+    if (sel.dataset.sig !== srcSig) {
+      sel.dataset.sig = srcSig;
+      const cur = (CONFIG && CONFIG.napcat && CONFIG.napcat.source) || sel.value || "auto";
+      let opts = `<option value="auto">自动选择（推荐）</option>`;
+      for (const s of nc.sources) {
+        const info = s.ok ? `${s.tag}${s.asset ? " · " + s.asset : ""}` : "不可用";
+        opts += `<option value="${esc(s.repo)}" ${s.ok ? "" : "disabled"}>${esc(s.repo)}（${esc(info)}）</option>`;
+      }
+      sel.innerHTML = opts;
+      sel.value = cur;
+      if (sel.value !== cur) sel.value = "auto";
+    }
+  }
+
+  const pct = Math.max(0, Math.min(100, Number(nc.percent) || 0));
+  const mb = (n) => (Number(n || 0) / 1048576).toFixed(1);
+  let html = "";
+
+  if (phase === "connected") {
+    const gid = state.onebot && state.onebot.group_id;
+    html = `
+      <div class="nc-ok">
+        <div class="nc-ok-title">✅ QQ 机器人已连接，大功告成！</div>
+        <ol class="nc-list">
+          <li>${gid
+            ? `确认机器人 QQ 已经被拉进你的群（群号 <b>${esc(gid)}</b>）`
+            : `在下面「QQ 机器人账号绑定」里填上你的目标群号，再点页面底部「保存并应用」`}</li>
+          <li>点下面按钮发一条测试消息，群里能收到就说明全部正常</li>
+          <li>如果登录了多个 QQ 机器人号：在「QQ 机器人账号绑定」里点「＋ 添加机器人」逐个填好各自的连接地址和群号即可</li>
+        </ol>
+        <div style="margin-top:10px">
+          <button class="btn primary" type="button" data-nc-action="test">发送测试消息到群</button>
+        </div>
+        <div class="nc-small" style="margin-top:8px">更新或重启 CrossChat.exe <b>不会让 QQ 机器人下线</b>，不用重新扫码，打开后几秒自动连回。</div>
+        <div class="nc-small" style="margin-top:4px">想换 QQ 号、重新安装或停掉机器人？展开下面的「高级选项」。</div>
+      </div>`;
+  } else if (phase === "waiting_login" || phase === "launching") {
+    const qrHtml = nc.qrcode
+      ? `<div class="nc-qr"><img src="${nc.qrcode}" alt="QQ 登录二维码"></div>`
+      : `<div class="nc-qr nc-qr-wait">${phase === "launching"
+          ? "正在启动 QQ 机器人…"
+          : (nc.webui_url ? "二维码请点右侧按钮在网页里查看" : "正在生成二维码，请稍候…")}</div>`;
+    html = `
+      <div class="nc-login">
+        ${qrHtml}
+        <div class="nc-login-side">
+          <div class="nc-lead">${nc.quick_login_qq && !nc.quick_login_failed && !nc.awaiting_qr
+            ? `第 2 步：正在自动登录 QQ ${esc(nc.quick_login_qq)}（免扫码）`
+            : "第 2 步：用手机 QQ 扫一扫登录"}</div>
+          <ul class="nc-list">
+            ${nc.quick_login_qq && !nc.quick_login_failed && !nc.awaiting_qr
+              ? `<li>已记住上次登录成功的 <b>QQ ${esc(nc.quick_login_qq)}</b>，启动时会自动快速登录，<b>正常不用扫码</b>；等十几秒即可</li>
+                 <li>如果自动登录失败（比如这个 QQ 正在桌面 QQ 上登着），会自动回退到扫码，直接扫下面的二维码即可</li>`
+              : `${nc.quick_login_failed
+                    ? `<li><b>自动快速登录没成功</b>（登录态失效，或这个 QQ 正登在桌面 QQ 上），请直接扫下面的二维码登录一次</li>`
+                    : ""}<li>用要当机器人的 <b>QQ 小号</b> 扫码（建议用小号，并先把它拉进你的群）</li>
+                 <li>手机上点「确认登录」（<b>电脑版 QQ 上登着同一个号不行</b>，会提示“已登录，无法重复登录”）</li>`}
+            <li>登录成功后这里会自动变成「已连接」，并且会<b>记住这个 QQ</b>，下次更新/重启程序不用再扫码</li>
+          </ul>
+          ${nc.verify_url ? `<div style="margin-top:10px"><a class="btn primary" href="${esc(nc.verify_url)}" target="_blank" rel="noopener">密码重登需要安全验证：点这里去验证</a></div>` : ""}
+          ${nc.webui_url ? `<div style="margin-top:10px"><a class="btn" href="${esc(nc.webui_url)}" target="_blank" rel="noopener">二维码看不到？点这里网页登录</a></div>` : ""}
+          <div class="nc-small" style="margin-top:8px">${esc(nc.message || "")}${nc.qrcode ? "（二维码过期会自动刷新）" : ""}</div>
+          ${(nc.log || []).length ? `<pre class="nc-log" style="margin-top:8px">${esc((nc.log || []).slice(-4).join("\n"))}</pre>` : ""}
+          <div class="nc-small" style="margin-top:6px">手机点了「确认登录」后这里没变化？看上面的日志：如果提示“当前账号已登录，无法重复登录”，说明这个 QQ 正登在另一个客户端/机器人框架里，同一 QQ 不能同时登两个——先退出那个，或直接连接你已有的机器人框架。</div>
+        </div>
+      </div>`;
+  } else if (phase === "external") {
+    const b0 = ((state.onebot_bindings && state.onebot_bindings[0]) || {});
+    const wsVal = b0.ws_url || (state.onebot && state.onebot.ws_url) || "ws://127.0.0.1:3001";
+    const tokVal = b0.access_token || "";
+    const gidVal = Number(b0.group_id || (state.onebot && state.onebot.group_id) || 0);
+    const extFields = `
+      <div class="row" style="margin-top:10px">
+        <label class="f">OneBot WebSocket 地址（已有框架的 ws 服务端）
+          <input type="text" id="ext-ws" class="mono" value="${esc(wsVal)}" placeholder="ws://127.0.0.1:3001">
+        </label>
+        <label class="f">Access Token（没有就留空）
+          <input type="text" id="ext-token" value="${esc(tokVal)}" placeholder="没有就留空">
+        </label>
+        <label class="f">目标群号
+          <input type="number" id="ext-group" min="0" value="${gidVal}" placeholder="例如 123456789">
+        </label>
+      </div>`;
+    html = connected ? `
+      <div class="nc-ok">
+        <div class="nc-ok-title">✅ 已连接你现有的 QQ 机器人框架（未使用自带 NapCat，无需扫码）</div>
+        <div class="nc-small" style="margin-top:4px">发群消息用的就是该框架里已经登录好的 QQ 号。如果改过地址/Token/群号，记得点底部「保存并应用」。</div>
+      </div>
+      ${extFields}
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn" type="button" data-nc-action="scan">🔍 检测本机已登录的 QQ 机器人</button>
+        <button class="btn primary" type="button" data-nc-action="test">发送测试消息到群</button>
+      </div>
+      <div id="nc-scan-result" class="small" style="margin-top:6px"></div>` : `
+      <div class="nc-err" style="background:var(--warn-bg); color:var(--warn)">
+        <b>还没有连接到你现有的 QQ 机器人框架</b>
+        <div class="small" style="margin-top:4px;color:var(--text)">${esc(nc.message || "")}</div>
+      </div>
+      ${extFields}
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn primary" type="button" data-nc-action="scan">🔍 检测本机已登录的 QQ 机器人</button>
+      </div>
+      <div id="nc-scan-result" class="small" style="margin-top:6px"></div>
+      <div class="nc-small" style="margin-top:8px">要求该框架已经登录 QQ 并开启了 OneBot v11 WebSocket 服务端；不会启动自带 NapCat、不需要扫码。填完点底部「保存并应用」。</div>`;
+  } else if (phase === "need_qq") {
+    html = `
+      <div class="nc-err" style="background:var(--warn-bg); color:var(--warn)">
+        <b>还差一步：电脑上还没有安装 QQ</b>
+        <div style="margin-top:4px; color:var(--text)">QQ 机器人程序已经下载好了（很小，不包含 QQ）。QQ 需要你自己安装：</div>
+      </div>
+      <ol class="nc-list" style="margin:10px 0 12px">
+        <li>点下面「去官网下载电脑版 QQ」，下载并安装 Windows 版 QQ（一路点「下一步」即可，装完最好打开登录一次）</li>
+        <li>装好后回到这个页面，点「我已装好 QQ，继续」→ 会自动启动并出现扫码二维码</li>
+      </ol>
+      <div style="display:flex; gap:10px; flex-wrap:wrap">
+        <a class="btn primary nc-big" style="width:auto; flex:1 1 230px; text-align:center; text-decoration:none; display:block" href="https://im.qq.com/" target="_blank" rel="noopener">① 去官网下载电脑版 QQ</a>
+        <button class="btn nc-big" style="width:auto; flex:1 1 190px" type="button" data-nc-action="launch">② 我已装好 QQ，继续</button>
+      </div>
+      <div class="nc-small" style="margin-top:8px">如果点了②提示还没检测到，等 5 秒再点一次即可；打不开官网的话，自己搜索「QQ 官网」下载电脑版 QQ 也一样。</div>`;
+  } else if (phase === "installed") {
+    html = `
+      <div class="nc-okline">✅ QQ 机器人程序已准备好${nc.version ? "（NapCat " + esc(nc.version) + "）" : ""}</div>
+      <button class="btn primary nc-big" type="button" data-nc-action="launch">▶ 启动 QQ 机器人并显示二维码</button>
+      <div class="nc-small" style="margin-top:8px">点一下会出现登录二维码，用手机 QQ 扫码就能用。${nc.qq_path ? `<br>已检测到电脑上的 QQ：${esc(nc.qq_path)}` : ""}</div>`;
+  } else if (phase === "logged_in") {
+    const tail = (nc.log || []).slice(-5).join("\n");
+    html = `
+      <div class="nc-err" style="background:var(--warn-bg); color:var(--warn)">
+        <b>QQ 已扫码登录成功，但跨服机器人还没连上 OneBot</b>
+        <div style="margin-top:4px; color:var(--text)">${esc(nc.message || "")}</div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px">
+        <button class="btn nc-big" style="width:auto; flex:1 1 160px" type="button" data-nc-action="stop">停止 QQ 机器人</button>
+      </div>
+      ${tail ? `<pre class="nc-log" style="margin-top:8px">${esc(tail)}</pre>` : ""}
+      <div class="nc-small" style="margin-top:8px">常见原因：3001 端口被另一个 QQ 机器人/框架（如另一个 NapCat、其它 OneBot 框架）占用，或 OneBot 配置没生效。停止后再点「启动」重试；如果服务器上已有能用的机器人框架，直接在「QQ 机器人账号绑定」里填它的 OneBot WebSocket 地址即可，不用 NapCat。</div>`;
+  } else if (phase === "error") {
+    html = `
+      <div class="nc-err"><b>没有成功：</b>${esc(nc.error || "未知错误")}${nc.detail ? `<div class="nc-small" style="margin-top:4px">${esc(nc.detail)}</div>` : ""}</div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap">
+        ${nc.installed ? `<button class="btn nc-big" style="width:auto; flex:1 1 160px" type="button" data-nc-action="launch">重试启动</button>` : ""}
+        ${nc.running ? `<button class="btn nc-big" style="width:auto; flex:1 1 140px" type="button" data-nc-action="stop">停止 QQ 机器人</button>` : ""}
+        <button class="btn primary nc-big" style="width:auto; flex:1 1 180px" type="button" data-nc-action="install">重新下载 QQ 机器人</button>
+      </div>
+      <div class="nc-small" style="margin-top:8px">${nc.bundled
+        ? `检测到随程序附带的离线框架包 <b>${esc(nc.bundled_name || "NapCat.Shell.zip")}</b>，点上面按钮会直接用离线包重装，不用联网。`
+        : "如果一直失败：展开下面「高级选项」换一个下载源再试；或者检查服务器能不能正常上网。"}</div>`;
+  } else if (["checking", "downloading", "extracting", "installing"].includes(phase) || nc.busy) {
+    let bar, detailLine = "";
+    if (phase === "downloading" && pct > 0) {
+      bar = `<div class="nc-bar"><i style="width:${pct}%"></i></div>`;
+      detailLine = `<div class="nc-small">${pct.toFixed(0)}% · ${mb(nc.downloaded)} / ${mb(nc.total)} MB${nc.speed ? " · " + mb(nc.speed) + " MB/s" : ""}</div>`;
+    } else {
+      bar = `<div class="nc-bar nc-bar-indet"><i></i></div>`;
+      if (nc.detail) detailLine = `<div class="nc-small">${esc(nc.detail)}</div>`;
+    }
+    html = `<div class="nc-lead">${esc(nc.message || "正在处理，请稍候…")}</div>${bar}${detailLine}`;
+  } else {
+    const hasBundled = !!nc.bundled;
+    html = `
+      <button class="btn primary nc-big" type="button" data-nc-action="install">${hasBundled
+        ? "⚡ 一键部署 QQ 机器人（已附带离线框架，不用下载）"
+        : "⬇ 下载 QQ 机器人程序（很小，不下载 QQ）"}</button>
+      <ul class="nc-list nc-small">
+        ${hasBundled
+          ? `<li>已检测到随程序附带的离线框架包 <b>${esc(nc.bundled_name || "NapCat.Shell.zip")}</b>：点上面按钮直接安装，<b>不需要联网下载</b></li>`
+          : "<li>只下载 QQ 机器人本体（NapCat，约 36MB，通常 1~3 分钟），<b>不会下载约 2GB 的 QQ</b></li>"}
+        <li>电脑上需要你自己装好 QQ（电脑版 QQNT）；还没装的话安装完会提示你去官网下载安装，装好再点继续</li>
+        <li>装好后点启动会自动出现登录二维码，用手机 QQ 小号扫码即可</li>
+        <li>暂时不需要 QQ 群功能可以跳过这步，跨地图聊天照样能用</li>
+      </ul>`;
+  }
+
+  const logText = (nc.log || []).join("\n");
+  const logEl = $("#nc-log");
+  if (logEl) logEl.textContent = logText;
+
+  const sig = [nc.mode || "", !!isExternal, phase, nc.message, nc.detail, nc.error, Math.round(pct),
+    Math.round(Number(nc.total || 0)), Math.round(Number(nc.downloaded || 0)),
+    nc.qrcode ? nc.qrcode.length + ":" + nc.qrcode.slice(-48) : "",
+    nc.webui_url || "", nc.verify_url || "", nc.version || "", nc.source || "", !!nc.busy, logText.length,
+    !!nc.installed, !!nc.qq_installed, nc.qq_path || "", !!nc.bundled, nc.bundled_name || "",
+    nc.quick_login_qq || "", !!nc.quick_login_failed, !!nc.awaiting_qr,
+    nc.message || "", nc.error || ""].join("|");
+  if (sig !== ncSig) {
+    ncSig = sig;
+    body.innerHTML = html;
+  }
+  const tag = $("#nc-tag");
+  if (tag) tag.textContent = isExternal
+    ? (connected ? "已有框架 · 已连接" : "已有框架 · 未连接")
+    : (connected ? "已连接" : (nc.installed ? "已安装" : "可选 · 一步到位"));
+}
+
+// ---------------- SnowLuma 一键部署卡片 ----------------
+
+function renderSnowlumaCard(sl, state) {
+  const body = $("#nc-body");
+  if (!body) return;
+  sl = sl || {};
+  const phase = sl.phase || "sl_idle";
+  const pct = Math.max(0, Math.min(100, Number(sl.percent) || 0));
+  const mb = (n) => (Number(n || 0) / 1048576).toFixed(1);
+  const eulaChecked = sl.accept_eula ? "checked" : "";
+  const webuiLink = sl.webui_url || "http://127.0.0.1:5099";
+  const uins = Array.isArray(sl.accounts) ? sl.accounts.filter(Boolean) : [];
+  const gid = Number((state.onebot && state.onebot.group_id) || 0);
+  const tail = (sl.log || []).slice(-6).join("\n");
+
+  const eulaBox = `
+    <label class="chk" style="margin:10px 0 8px; align-items:flex-start; line-height:1.5">
+      <input type="checkbox" id="sl-eula-chk" ${eulaChecked}>
+      <span style="font-size:12px">我已阅读并同意 SnowLuma 的 EULA 与隐私政策，仅用于个人非商业自托管（SnowLuma 为第三方项目，非商业使用免费）</span>
+    </label>`;
+
+  const adminBox = `
+    <div style="margin-top:10px; padding:8px 10px; border-radius:8px; background:rgba(148,163,184,.12); font-size:12px; line-height:1.8">
+      <div>管理后台：<a href="${esc(webuiLink)}" target="_blank" rel="noopener">${esc(webuiLink)}</a>（账号 <b>admin</b>）</div>
+      <div>登录密码：<code style="user-select:all">${esc(sl.webui_password || "")}</code>
+        <button class="btn" type="button" data-sl-copy="${esc(sl.webui_password || "")}" style="padding:1px 8px; font-size:12px; margin-left:6px">复制密码</button>
+      </div>
+    </div>`;
+
+  const qqBtnRow = `
+    <div class="btn-row" style="margin-top:8px">
+      <button class="btn primary" type="button" data-nc-action="sl_qq">🐧 启动官方 QQ（去扫码登录）</button>
+      <button class="btn" type="button" data-nc-action="sl_attach">🔄 立即接管 / 刷新进程</button>
+    </div>`;
+
+  let html = `
+    <div class="nc-ok" style="margin-bottom:10px">
+      <b>为什么 SnowLuma 更不容易出 168 风控？</b>
+      <div style="margin-top:4px; line-height:1.6">它不模拟协议去重新登录 QQ，而是<b>接管服务器上官方电脑版 QQ 已经登录好的会话</b>转成 OneBot。QQ 一直是你桌面上那个正常在线的官方 QQ，CrossChat 重启/断线重连都只是本机连 OneBot，不触发腾讯重新登录验证。</div>
+    </div>`;
+
+  if (sl.busy || ["checking", "downloading", "extracting", "installing"].includes(phase)) {
+    html += `
+      <div class="nc-lead">${esc(sl.message || "正在部署 SnowLuma…")}</div>
+      <div class="nc-bar"><i style="width:${pct}%"></i></div>
+      <div class="nc-small">${pct.toFixed(0)}%${sl.total ? " · " + mb(sl.downloaded) + " / " + mb(sl.total) + " MB" : ""}${sl.speed ? " · " + mb(sl.speed) + " MB/s" : ""}</div>
+      ${sl.detail ? `<div class="nc-small" style="margin-top:4px">${esc(sl.detail)}</div>` : ""}`;
+  } else if (phase === "sl_idle") {
+    html += `
+      <button class="btn primary nc-big" type="button" data-nc-action="sl_deploy">⚡ 一键部署 SnowLuma（优先国内镜像源）</button>
+      ${eulaBox}
+      <ul class="nc-list nc-small" style="margin-top:6px">
+        <li>自动下载官方 <b>v2.4.2 Windows 完整版</b>（约 41.4 MB，已内置 Node.js 与原生组件，不下载 QQ）。</li>
+        <li>下载顺序：<b>国内镜像优先</b>（${esc((sl.mirrors || []).map(m => m.replace(/^https?:\/\//, "").replace(/\/$/, "")).join("、") || "ghfast.top")}）→ 官方 API/原地址兜底；每次下载完强制核对官方 SHA-256，镜像被污染也会自动换源，安全可靠。</li>
+        <li><b>服务器完全不能上 GitHub 也行</b>：你可以在自己电脑下载好官方包 <code>SnowLuma-v2.4.2-win-x64.zip</code>，复制到 CrossChat.exe 旁边或 <code>frameworks</code> 文件夹，再点上面一键部署，会直接走本地包，零下载。</li>
+        <li>部署后自动：关闭自带 NapCat → 启动 SnowLuma → 自动接管官方已登录 QQ → 自动读取 WS 地址和 Token 连回 CrossChat。</li>
+      </ul>`;
+  } else if (phase === "sl_stopped") {
+    html += `
+      <div class="nc-okline" style="margin-bottom:8px">✅ SnowLuma 已安装</div>
+      <button class="btn primary nc-big" type="button" data-nc-action="sl_launch">▶ 启动 SnowLuma</button>
+      <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap">
+        <button class="btn" type="button" data-nc-action="sl_redeploy">重新解压安装包（保留配置）</button>
+      </div>`;
+  } else if (phase === "sl_connected") {
+    html += `
+      <div class="nc-ok">
+        <div class="nc-ok-title">✅ SnowLuma 已连接，QQ 群互通已就绪！</div>
+        <ul class="nc-list" style="margin-top:6px">
+          <li>SnowLuma 接管的机器人 QQ：<b>${uins.length ? esc(uins.join("、")) : "自动识别中"}</b>${sl.qq_running ? "（官方 QQ 运行中）" : ""}</li>
+          <li>${gid ? `发送目标群号：<b>${esc(gid)}</b>（确认该 QQ 已加入此群，改群号可在下面绑定表改后点底部「保存并应用」）` : `请在下方的「QQ 机器人账号绑定」里填上目标群号，然后点页面底部「保存并应用」`}</li>
+          <li>以后重启或覆盖更新 CrossChat.exe <b>不会重启 QQ、不会重新登录 QQ</b>，也就不会再触发 168 扫码风控。</li>
+        </ul>
+      </div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn primary" type="button" data-nc-action="test">发送测试消息到群</button>
+        <button class="btn" type="button" data-nc-action="sl_attach">🔄 立即接管 / 刷新</button>
+        <button class="btn" type="button" data-nc-action="sl_stop">停止 SnowLuma</button>
+      </div>
+      ${adminBox}`;
+  } else {
+    // sl_starting / sl_need_qq / sl_wait_ws
+    const qqStepTitle = sl.qq_running
+      ? (sl.attached ? "官方 QQ 已运行并被接管，正在连接 OneBot…" : "已检测到官方 QQ 正在运行，SnowLuma 正在自动接管…")
+      : "第 1 步：在服务器桌面登录官方 QQ（只需这一次）";
+    html += `
+      <div class="nc-err" style="background:var(--warn-bg); color:var(--warn)">
+        <b>${sl.running ? "SnowLuma 运行中" : "SnowLuma 正在启动"}${sl.attached ? " · 已接管 QQ" : ""}${sl.connected ? " · OneBot 已连接" : ""}</b>
+        <div style="margin-top:4px; color:var(--text)">${esc(sl.message || "")}</div>
+      </div>
+      <div style="margin-top:10px; font-size:13px; font-weight:600">${esc(qqStepTitle)}</div>
+      <ol class="nc-list" style="margin:6px 0 10px">
+        ${!sl.qq_running ? `<li>点下面「启动官方 QQ」，在服务器桌面弹出的官方 QQ 窗口里<b>用手机 QQ 扫码登录</b>。</li>
+        <li>登录成功后<b>保持官方 QQ 不要关</b>（最小化即可，也不要点退出 QQ）。SnowLuma 会在几秒内自动接管它，并自动连上 CrossChat。</li>` : ""}
+        ${sl.qq_running && !sl.attached ? `<li>若超过 1 分钟还没显示「已接管」，点下面「立即接管 / 刷新进程」。</li>` : ""}
+        <li>若提示账号异常/被顶下线：先在官方 QQ 里确认账号状态正常。使用 SnowLuma 期间<b>不要在别处再登同一个 QQ</b>，也不要再去点自带 NapCat 的启动。</li>
+      </ol>
+      ${qqBtnRow}
+      <div class="btn-row" style="margin-top:10px">
+        ${sl.connected ? `<button class="btn primary" type="button" data-nc-action="test">发送测试消息到群</button>` : ""}
+        <button class="btn" type="button" data-nc-action="sl_stop">停止 SnowLuma</button>
+      </div>
+      ${adminBox}`;
+  }
+
+  if (sl.error) {
+    html += `<div class="nc-err" style="margin-top:10px"><b>出错：</b>${esc(sl.error)}</div>
+      <div class="btn-row" style="margin-top:8px">
+        ${sl.installed ? `<button class="btn" type="button" data-nc-action="sl_launch">重试启动</button>` : `<button class="btn primary" type="button" data-nc-action="sl_deploy">重试一键部署</button>`}
+        <button class="btn" type="button" data-nc-action="sl_redeploy">重新下载/解压完整包</button>
+      </div>
+      ${!sl.accept_eula ? eulaBox : ""}`;
+  }
+
+  if (tail) html += `<pre class="nc-log" style="margin-top:10px">${esc(tail)}</pre>`;
+
+  const sig = JSON.stringify([
+    phase, sl.busy, sl.installed, sl.running, sl.webui_ok, sl.qq_running, sl.attached, sl.connected,
+    sl.percent, Math.round(sl.downloaded || 0), Math.round(sl.speed || 0),
+    sl.message, sl.error, sl.detail, sl.webui_password, sl.ws_url, uins.join(","), gid, tail.length,
+  ]);
+  if (sig !== slSig) {
+    slSig = sig;
+    body.innerHTML = html;
+  }
+}
+
+async function pollState(initial = false) {
+  try {
+    const state = await api("/api/state");
+    // 仅在首次加载或“有插件新地图连上且用户未在编辑”时重建表单，避免打断输入
+    let needRender = initial || !formBuilt;
+    if (!needRender && !dirty && CONFIG) {
+      const known = new Set((CONFIG.maps || []).map(m => m.name));
+      if (state.maps.some(m => !known.has(m.name))) needRender = true;
+    }
+    if (needRender) {
+      CONFIG = state.config;
+      // 合并仅出现在 maps 状态里的已连接地图
+      const known = new Set((CONFIG.maps || []).map(m => m.name));
+      for (const m of state.maps) {
+        if (!known.has(m.name)) {
+          CONFIG.maps = CONFIG.maps || [];
+          CONFIG.maps.push({ name: m.name, alias: "", log: m.log || "", enabled: true, rcon_host: "", rcon_port: 0, rcon_password: "" });
+        }
+      }
+      renderForm();
+      formBuilt = true;
+    }
+    updateStatus(state);
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") {
+      $("#save-msg").textContent = "无法连接机器人程序：" + (e.message || e);
+    }
+  }
+}
+
+async function save() {
+  const btn = $("#btn-save");
+  btn.disabled = true;
+  try {
+    const cfg = collectForm();
+    const res = await api("/api/config", { method: "POST", body: JSON.stringify(cfg) });
+    CONFIG = res.state.config;
+    setDirty(false);
+    renderForm();
+    updateStatus(res.state);
+    loadMaps();
+    toast("配置已保存并生效");
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("保存失败：" + (e.message || e), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function sendTest() {
+  try {
+    const res = await api("/api/test", { method: "POST", body: JSON.stringify({}) });
+    toast(res.ok ? "测试消息已发送到群" : "发送失败：QQ 机器人未连接或未设置群号", !res.ok);
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("发送失败：" + (e.message || e), true);
+  }
+}
+
+// ---------------- tasks ----------------
+
+async function runTask(kind) {
+  if (kind === "wipe" && !confirm("确定立即对目标地图执行「清理野生恐龙（DestroyWildDinos）」吗？\n只清理野生龙，已驯服的龙不受影响。")) return;
+  const btns = $$("#tasks-card [data-task-run]");
+  btns.forEach(b => { b.disabled = true; });
+  try {
+    const res = await api("/api/tasks/run", { method: "POST", body: JSON.stringify({ kind }) });
+    const r = res.result || {};
+    toast(`${r.label || kind}：${r.summary || (res.ok ? "完成" : "失败")}`, !res.ok);
+    if (res.state) updateStatus(res.state);
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("执行失败：" + (e.message || e), true);
+  } finally {
+    btns.forEach(b => { b.disabled = false; });
+  }
+}
+
+// ---------------- 自动开服监控 ----------------
+
+// ---------------- ARK 官方更新公告订阅 ----------------
+
+function renderArkUpdate(ark) {
+  const el = $("#ark-update-status");
+  if (!el) return;
+  if (ark.checking) { el.textContent = "正在检测官方更新公告…"; return; }
+  const ts = ark.last_check_at ? new Date(Number(ark.last_check_at) * 1000).toLocaleString() : "";
+  const parts = [];
+  if (!ark.enabled) parts.push("未订阅（勾选上面的「订阅 ARK 官方更新公告」并保存后开始检测）");
+  else if (ark.running) parts.push(`已订阅：每 ${Number(ark.interval_sec || 0)} 秒检测一次`);
+  if (ark.last_error) parts.push("⚠ " + ark.last_error);
+  if (ts) parts.push(`上次检测 ${ts}：${ark.last_summary || "（无结果）"}`);
+  else if (ark.enabled) parts.push("尚未完成首次检测（首次只记录基线，不会发群）");
+  el.textContent = parts.join(" · ") || "—";
+}
+
+async function checkArkUpdateNow() {
+  const btn = $("#ark-update-check-btn");
+  if (!btn) return;
+  btn.disabled = true;
+  try {
+    const cfg = collectForm();
+    const body = dirty ? { ark_update: cfg.ark_update || {} } : {};
+    const res = await api("/api/ark_update/check", { method: "POST", body: JSON.stringify(body) });
+    if (res.state) updateStatus(res.state);
+    const r = res.result || {};
+    const nChg = (r.changes || []).length;
+    const nBase = (r.baseline || []).length;
+    let msg = "检测完成：" + (r.summary || "无结果");
+    if (nChg) msg += ` · 发现 ${nChg} 个更新` + (res.dry_run ? "（未保存草稿，仅测试不推送）" : (r.pushed ? "，已发群" : "，未发群"));
+    else if (nBase) msg += " · 首次记录基线（不发群）";
+    else msg += " · 没有新版本变化";
+    toast(msg, false);
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("检测失败：" + (e.message || e), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function sendArkUpdateLatest() {
+  const btn = $("#ark-update-test-btn");
+  if (!btn) return;
+  btn.disabled = true;
+  try {
+    const cfg = collectForm();
+    const body = dirty ? { ark_update: cfg.ark_update || {} } : {};
+    const res = await api("/api/ark_update/test_notify", { method: "POST", body: JSON.stringify(body) });
+    if (res.state) updateStatus(res.state);
+    if (res.ok) {
+      toast("已把最近一次更新公告发到 QQ 群（测试）" + (res.summary ? "：" + res.summary : ""));
+    } else {
+      toast("发送失败：" + (res.error || "未知错误"), true);
+    }
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("发送失败：" + (e.message || e), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ---------------- 民间汉化补丁更新监控 ----------------
+
+function renderHanhuaUpdate(hh) {
+  const el = $("#hanhua-update-status");
+  if (!el) return;
+  if (hh.checking) { el.textContent = "正在检测民间汉化补丁更新…"; return; }
+  const ts = hh.last_check_at ? new Date(Number(hh.last_check_at) * 1000).toLocaleString() : "";
+  const parts = [];
+  if (hh.current_version) parts.push(`已记录基线版本：${esc(hh.current_version)}`);
+  if (!hh.enabled) parts.push("未启用（勾选上面的「启用民间汉化补丁更新监控」并保存后开始检测）");
+  else if (hh.running) parts.push(`运行中：每 ${Number(hh.interval_sec || 0)} 秒检测一次`);
+  if (hh.last_error) parts.push("⚠ " + esc(hh.last_error));
+  if (ts) parts.push(`上次检测 ${ts}：${esc(hh.last_summary || "（无结果）")}`);
+  else if (hh.enabled) parts.push("尚未完成首次检测（首次只记录基线，不会发群）");
+  el.innerHTML = parts.join(" · ") || "—";
+}
+
+async function checkHanhuaUpdateNow() {
+  const btn = $("#hanhua-update-check-btn");
+  if (!btn) return;
+  btn.disabled = true;
+  try {
+    const cfg = collectForm();
+    const body = dirty ? { hanhua_update: cfg.hanhua_update || {} } : {};
+    const res = await api("/api/hanhua_update/check", { method: "POST", body: JSON.stringify(body) });
+    if (res.state) updateStatus(res.state);
+    const r = res.result || {};
+    let msg = "检测完成：" + (r.summary || "无结果");
+    if (r.baseline) msg += " · 首次记录基线（不发群）";
+    else if (r.changed) msg += r.pushed ? " · 发现新版本，已发群" : (res.dry_run ? " · 发现版本变化（未保存草稿，仅测试不推送）" : " · 发现版本变化（未开启推送或未发群）");
+    else msg += " · 没有新版本变化";
+    toast(msg, !r.ok && !!r.error);
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("检测失败：" + (e.message || e), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function sendHanhuaUpdateLatest() {
+  const btn = $("#hanhua-update-test-btn");
+  if (!btn) return;
+  btn.disabled = true;
+  try {
+    const cfg = collectForm();
+    // 测试推送始终带上当前输入框内容（尤其是刚填还没保存的推送群号）
+    const body = { hanhua_update: cfg.hanhua_update || {} };
+    const res = await api("/api/hanhua_update/test_notify", { method: "POST", body: JSON.stringify(body) });
+    if (res.state) updateStatus(res.state);
+    if (res.ok) {
+      toast(`已把最新汉化补丁日志 ${res.version || ""} 发到 QQ 群：` + (res.sent || []).join("、"));
+    } else {
+      toast("发送失败：" + (res.error || "未知错误"), true);
+    }
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("发送失败：" + (e.message || e), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ---------------- 更新公告 / 资源分布：各自的独立群号 ----------------
+
+function savedGroupIds(key) {
+  const sec = (CONFIG && CONFIG[key]) || {};
+  return parseGroupIds(sec.group_ids);
+}
+function inputGroupIds(path) {
+  const el = document.querySelector('[data-path="' + path + '"]');
+  return el ? parseGroupIds(el.value) : [];
+}
+function refreshGroupHints() {
+  const arkEl = $("#ark-groups-hint");
+  if (arkEl) {
+    const saved = savedGroupIds("ark_update");
+    const cur = inputGroupIds("ark_update.group_ids");
+    const same = saved.join(",") === cur.join(",");
+    let t = saved.length
+      ? `已保存的更新公告推送群号：${saved.join("、")}（只推送到这里填写的群，不会发到上面的机器人绑定群）`
+      : "还没有设置推送群号：留空时即使检测到更新也不会发群（不会发到机器人绑定群）";
+    if (!same) t += cur.length ? ` · 输入框里改成了 ${cur.join("、")}，点底部「保存并应用」后生效` : " · 输入框已清空，保存后不再推送";
+    arkEl.textContent = t;
+  }
+  const mapEl = $("#maps-groups-hint");
+  if (mapEl) {
+    const saved = savedGroupIds("resource_map");
+    const cur = inputGroupIds("resource_map.group_ids");
+    const same = saved.join(",") === cur.join(",");
+    let t = saved.length
+      ? `已保存的资源分布群号：${saved.join("、")}（只在这些群里响应 /分布 和 @机器人；其它群发指令机器人不理会）`
+      : "还没有设置资源分布群号：任何群发 /分布、@机器人 都不会响应";
+    if (!same) t += cur.length ? ` · 输入框里改成了 ${cur.join("、")}，点底部「保存并应用」后生效` : " · 输入框已清空，保存后不再响应";
+    mapEl.textContent = t;
+  }
+  const hhEl = $("#hanhua-groups-hint");
+  if (hhEl) {
+    const saved = savedGroupIds("hanhua_update");
+    const cur = inputGroupIds("hanhua_update.group_ids");
+    const same = saved.join(",") === cur.join(",");
+    let t = saved.length
+      ? `已保存的汉化补丁推送群号：${saved.join("、")}（只推送到这里填写的群，与官方更新公告群互不影响）`
+      : "还没有设置汉化补丁推送群号：留空时即使检测到更新也不会发群";
+    if (!same) t += cur.length ? ` · 输入框里改成了 ${cur.join("、")}，点底部「保存并应用」后生效` : " · 输入框已清空，保存后不再推送";
+    hhEl.textContent = t;
+  }
+  updateMapsSendHint();
+}
+
+// ---------------- 资源分布 / 龙刷新密度图 ----------------
+
+let MAPS = null;
+let MAPS_ERR = "";
+let MAPS_SEL = null;
+let MAPS_CUR = null;
+const MAP_IMG_URLS = new Map();
+
+function mapsEnabledSaved() { return !!(CONFIG && CONFIG.features && CONFIG.features.resource_map); }
+
+async function fetchMapImage(url) {
+  if (MAP_IMG_URLS.has(url)) return MAP_IMG_URLS.get(url);
+  const headers = {};
+  if (password()) headers["X-Password"] = password();
+  const resp = await fetch(url, { headers });
+  if (resp.status === 401) { showLogin(); throw new Error("unauthorized"); }
+  if (!resp.ok) {
+    let msg = "HTTP " + resp.status;
+    try { const j = await resp.json(); if (j.error) msg = j.error; } catch (_) { /* ignore */ }
+    throw new Error(msg);
+  }
+  const obj = URL.createObjectURL(await resp.blob());
+  MAP_IMG_URLS.set(url, obj);
+  return obj;
+}
+
+async function hydrateMapImages(root) {
+  for (const img of $$("img[data-src]", root)) {
+    const url = img.dataset.src;
+    delete img.dataset.src;
+    try { img.src = await fetchMapImage(url); }
+    catch (e) { img.alt = "加载失败"; img.title = String(e.message || e); }
+  }
+}
+
+async function loadMaps() {
+  try {
+    const info = await api("/api/maps/state");
+    MAPS = info;
+    MAPS_ERR = "";
+    renderMapsState();
+  } catch (e) {
+    if (String(e.message || e) === "unauthorized") return;
+    MAPS_ERR = String(e.message || e);
+    renderMapsState();
+  }
+}
+
+function currentMapInfo() {
+  if (!MAPS || !MAPS_SEL) return null;
+  return (MAPS.maps || []).find(m => m.id === MAPS_SEL) || null;
+}
+
+function renderMapdataDeployBox(MAPS_OBJ) {
+  const box = $("#mapdata-deploy-box");
+  const body = $("#maps-feature-body");
+  const intro = $("#maps-intro");
+  if (!box || !body) return;
+  const dep = MAPS_OBJ.deploy || {};
+  const avail = !!MAPS_OBJ.available;
+  if (MAP_DEPLOY_LAST_PHASE && !(dep.phase === "downloading" || dep.phase === "installing") &&
+      (MAP_DEPLOY_LAST_PHASE === "downloading" || MAP_DEPLOY_LAST_PHASE === "installing") && !avail && dep.phase !== "done") {
+    // 部署中页面状态同步
+  }
+  MAP_DEPLOY_LAST_PHASE = dep.phase || "";
+  const running = dep.phase === "downloading" || dep.phase === "installing";
+  const showBox = !avail || running || dep.phase === "error";
+
+  body.style.display = avail ? "" : "none";
+  if (intro) intro.style.display = avail ? "" : "none";
+
+  if (!showBox) {
+    box.style.display = "none";
+    box.dataset.sig = "";
+  } else {
+    box.style.display = "";
+    const sig = [dep.phase, dep.percent, dep.message, dep.error, dep.local_zip, dep.pack_size, avail].join("|");
+    if (box.dataset.sig !== sig) {
+      box.dataset.sig = sig;
+      const mbTxt = dep.pack_size ? `（约 ${(Number(dep.pack_size) / 1048576).toFixed(1)} MB）` : "（约 10 MB）";
+      let html = "";
+      if (running) {
+        html = `<div style="font-weight:600;margin-bottom:4px">正在部署地图数据包…</div>`
+          + `<div class="upd-bar-wrap"><div class="upd-bar" style="width:${Math.min(100, Number(dep.percent || 0))}%"></div></div>`
+          + `<div class="small">${esc(dep.message || "请稍候")}</div>`;
+      } else {
+        html = `<div style="font-weight:600;margin-bottom:6px">需要单独下载地图数据包才能使用分布查询</div>`
+          + `<div class="small" style="line-height:1.7">为减小本体安装包体积，地图与刷龙点位数据包${mbTxt}默认不打包在 exe 里。<b>只需下载部署这一次</b>：数据保存在程序旁边的 mapdata 文件夹里，以后点顶部「一键更新」升级本体时<b>完全不受影响、不用重新下载</b>。</div>`;
+        if (dep.local_zip) {
+          html += `<div class="small" style="margin-top:6px;color:var(--accent)">已检测到本地离线数据包：${esc(dep.local_zip)}，点击下面按钮直接本地安装（不联网）。</div>`;
+        }
+        if (dep.error || dep.phase === "error") {
+          html += `<div class="small" style="margin-top:8px;color:var(--danger)">${esc(dep.error || dep.message || "部署失败")}</div>`;
+        } else if (dep.phase === "done" && dep.message) {
+          html += `<div class="small" style="margin-top:8px;color:var(--ok)">${esc(dep.message)}</div>`;
+        }
+        html += `<div class="btn-row" style="margin-top:10px"><button class="btn primary" id="mapdata-deploy-btn" type="button">${dep.error || dep.phase === "error" ? "重试部署地图数据包" : (dep.local_zip ? "一键本地安装地图数据包" : "一键下载部署地图数据包")}</button></div>`;
+      }
+      box.innerHTML = html;
+    }
+  }
+
+  // 管理部署轮询
+  if (running) {
+    startMapdataPoll();
+  } else if (MAPDATA_POLL_TIMER) {
+    stopMapdataPoll();
+    if (dep.phase === "done") {
+      toast("地图数据包部署完成，资源分布功能已开启");
+      if (CONFIG && CONFIG.features) CONFIG.features.resource_map = true;
+      const chk = document.querySelector('input[data-path="features.resource_map"]');
+      if (chk) chk.checked = true;
+    } else if (dep.error || dep.phase === "error") {
+      toast("地图数据包部署失败：" + (dep.error || dep.message || ""), true);
+    }
+  }
+}
+
+let MAP_DEPLOY_LAST_PHASE = "";
+let MAPDATA_POLL_TIMER = null;
+function startMapdataPoll() {
+  if (MAPDATA_POLL_TIMER) return;
+  MAPDATA_POLL_TIMER = setInterval(() => loadMaps(), 2000);
+}
+function stopMapdataPoll() {
+  if (MAPDATA_POLL_TIMER) { clearInterval(MAPDATA_POLL_TIMER); MAPDATA_POLL_TIMER = null; }
+}
+
+function renderMapsState() {
+  const statusEl = $("#maps-status");
+  const list = $("#maps-map-list");
+  if (!statusEl || !list) return;
+  if (MAPS_ERR) {
+    statusEl.innerHTML = `<span style="color:var(--danger)">资源分布数据不可用：${esc(MAPS_ERR)}</span>`;
+    $("#mapdata-deploy-box").style.display = "none";
+    return;
+  }
+  if (!MAPS) return;
+  renderMapdataDeployBox(MAPS);
+  const groups = savedGroupIds("resource_map");
+  if (!MAPS.available) {
+    bitsNotReady(statusEl);
+    return;
+  }
+  if (MAPS.deploy && MAPS.deploy.pack_update_available) {
+    // 后续数据包有更新时给一个轻量入口，不干扰现有查询
+    setTimeout(() => {
+      if (statusEl && !$("#maps-pack-upd-btn")) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "btn"; b.id = "maps-pack-upd-btn";
+        b.style.cssText = "padding:1px 8px;font-size:12px;margin-left:8px";
+        b.textContent = `地图数据包可更新到 v${MAPS.deploy.latest_pack_version}`;
+        b.onclick = mapdataDeployClick;
+        statusEl.appendChild(b);
+      }
+    }, 0);
+  } else {
+    const old = $("#maps-pack-upd-btn"); if (old) old.remove();
+  }
+  renderMapsReadyBody(statusEl, list);
+}
+
+function bitsNotReady(statusEl) {
+  const dep = MAPS.deploy || {};
+  statusEl.innerHTML = `<span style="color:var(--muted)">数据包状态：尚未部署</span>`;
+  $("#maps-map-list").innerHTML = "";
+}
+
+async function mapdataDeployClick() {
+  try {
+    await api("/api/mapdata/deploy", { method: "POST", body: "{}" });
+    await loadMaps();
+    startMapdataPoll();
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("启动失败：" + (e.message || e), true);
+  }
+}
+
+function renderMapsReadyBody(statusEl, list) {
+  const groups = savedGroupIds("resource_map");
+  const bits = [];
+  if (!MAPS.enabled) bits.push(`<span style="color:var(--warn)">「资源分布 / 龙刷新密度图查询」开关还没打开（勾选上方功能开关并保存）</span>`);
+  if (!groups.length) bits.push(`<span style="color:var(--warn)">还没有设置资源分布群号</span>`);
+  else bits.push(`群指令已对 ${groups.length} 个群开放`);
+  bits.push(MAPS.onebot_connected
+    ? `QQ ${MAPS.active_qq ? esc(MAPS.active_qq) + " " : ""}已连接`
+    : "QQ 机器人未连接（暂时无法发送到群）");
+  bits.push(`已缓存 ${(MAPS.cache || []).length} 张图`);
+  const head = (MAPS.available && Array.isArray(MAPS.maps))
+    ? `已加载 <b>${MAPS.maps.length}</b> 张地图 · 数据：Wikily + 官方 ARK Wiki · `
+    : "";
+  statusEl.innerHTML = head + bits.join(" · ");
+
+  const maps = MAPS.maps || [];
+  if (!maps.some(m => m.id === MAPS_SEL)) MAPS_SEL = maps.length ? maps[0].id : null;
+  const sig = maps.map(m => m.id).join(",") + "|" + MAPS_SEL;
+  if (list.dataset.sig !== sig) {
+    list.dataset.sig = sig;
+    list.innerHTML = maps.map(m =>
+      `<button class="maps-map${m.id === MAPS_SEL ? " on" : ""}" type="button" data-map-id="${esc(m.id)}">${esc(m.name)}` +
+      `<small>${m.resources.length} 种资源 · ${m.spawn_count} 种龙</small></button>`).join("");
+  }
+  renderMapsPickers();
+  renderMapsCache();
+  renderMapsLogs();
+  updateMapsSendHint();
+}
+
+function renderMapsPickers() {
+  const info = currentMapInfo();
+  const sel = $("#maps-res");
+  const dl = $("#maps-spawn-list");
+  if (!info) { sel.innerHTML = ""; dl.innerHTML = ""; return; }
+  if (sel.dataset.map !== info.id) {
+    const prev = sel.value;
+    sel.dataset.map = info.id;
+    sel.innerHTML = (info.resources || []).map(r =>
+      `<option value="${esc(r.id)}">${esc(r.name)}（${Number(r.points || 0)} 处${r.nodes ? ` · 约 ${Number(r.nodes)} 节点` : ""}）</option>`).join("");
+    if ((info.resources || []).some(r => r.id === prev)) sel.value = prev;
+  }
+  if (dl.dataset.map !== info.id) {
+    dl.dataset.map = info.id;
+    dl.innerHTML = (info.spawn_top || []).map(s =>
+      `<option value="${esc(s.name)}">${esc(s.en && s.en !== s.name ? s.en : "")}</option>`).join("");
+  }
+}
+
+function selectMap(id) {
+  if (!MAPS || MAPS_SEL === id) return;
+  MAPS_SEL = id;
+  for (const b of $$("#maps-map-list .maps-map")) b.classList.toggle("on", b.dataset.mapId === id);
+  renderMapsPickers();
+  $("#maps-hint").textContent = "";
+}
+
+function updateMapsSendHint() {
+  const el = $("#maps-send-hint");
+  if (!el) return;
+  const saved = savedGroupIds("resource_map");
+  const cur = inputGroupIds("resource_map.group_ids");
+  const same = saved.join(",") === cur.join(",");
+  let t = saved.length
+    ? `发送目标：${saved.join("、")}（上面保存过的「资源分布 / 龙刷新 专用群号」）`
+    : "还没有保存资源分布群号：请先在上面填写群号，再点底部「保存并应用」";
+  if (!same) t += " · 群号输入框有改动，保存后再发送";
+  if (!mapsEnabledSaved()) t += " · 功能开关未保存开启";
+  el.textContent = t;
+  const sendBtn = $("#maps-send");
+  if (sendBtn) sendBtn.disabled = !MAPS_CUR || !saved.length;
+}
+
+async function showMapPreview(imageUrl, caption) {
+  const shot = $("#maps-shot");
+  shot.innerHTML = `<span class="small">正在加载预览图…</span>`;
+  try {
+    const src = await fetchMapImage(imageUrl);
+    shot.innerHTML = `<img alt="分布图预览">`;
+    shot.querySelector("img").src = src;
+  } catch (e) {
+    shot.innerHTML = `<span class="small" style="color:var(--danger)">预览图加载失败：${esc(e.message || e)}</span>`;
+  }
+  $("#maps-caption").textContent = caption || "";
+}
+
+async function mapsGenerate(kind) {
+  if (MAPS_ERR) { toast("资源分布数据不可用：" + MAPS_ERR, true); return; }
+  if (!MAPS || !MAPS.available) { toast("资源分布数据还在加载或不可用", true); return; }
+  const mapId = MAPS_SEL;
+  if (!mapId) return;
+  let query;
+  let cur;
+  if (kind === "spawn") {
+    const t = $("#maps-spawn").value.trim();
+    if (!t) { toast("请先输入龙名，例如 岩龙 / Rock Drake", true); $("#maps-spawn").focus(); return; }
+    query = `kind=spawn&map_id=${encodeURIComponent(mapId)}&target=${encodeURIComponent(t)}`;
+    cur = { kind, map_id: mapId, res: "", target: t };
+  } else {
+    const r = $("#maps-res").value;
+    if (!r) { toast("这张地图没有可选的资源", true); return; }
+    query = `kind=res&map_id=${encodeURIComponent(mapId)}&res=${encodeURIComponent(r)}`;
+    cur = { kind, map_id: mapId, res: r, target: "" };
+  }
+  const btns = [$("#maps-gen-res"), $("#maps-gen-spawn")];
+  btns.forEach(b => { b.disabled = true; });
+  $("#maps-hint").textContent = "正在生成分布图…";
+  try {
+    const res = await api("/api/maps/render?" + query);
+    MAPS_CUR = Object.assign({}, cur, { caption: res.caption || "", image_url: res.image_url || "" });
+    $("#maps-hint").textContent = `已生成：${(res.meta && res.meta.title) || ""}`;
+    await showMapPreview(res.image_url, res.caption || "");
+    updateMapsSendHint();
+    loadMaps();
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") {
+      $("#maps-hint").textContent = "";
+      toast("生成失败：" + (e.message || e), true);
+    }
+  } finally {
+    btns.forEach(b => { b.disabled = false; });
+  }
+}
+
+async function mapsSendCurrent() {
+  if (!MAPS_CUR) return;
+  if (dirty) { toast("请先点底部「保存并应用」，再发送（发送用的是已保存的群号与开关）", true); return; }
+  const btn = $("#maps-send");
+  btn.disabled = true;
+  try {
+    const body = {
+      kind: MAPS_CUR.kind,
+      map_id: MAPS_CUR.map_id,
+      res: MAPS_CUR.kind === "res" ? MAPS_CUR.res : "",
+      target: MAPS_CUR.kind === "spawn" ? MAPS_CUR.target : "",
+      note: $("#maps-note").value.trim(),
+    };
+    const res = await api("/api/maps/send", { method: "POST", body: JSON.stringify(body) });
+    if (res.ok) {
+      toast(`已发送到群 ${(res.sent || []).join("、")}${(res.failed || []).length ? "；失败：" + res.failed.join("、") : ""}`);
+      $("#maps-note").value = "";
+    } else {
+      toast("发送失败：" + (res.error || "QQ 机器人未连接"), true);
+    }
+    loadMaps();
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("发送失败：" + (e.message || e), true);
+  } finally {
+    updateMapsSendHint();
+  }
+}
+
+async function mapsSendCache(cacheId) {
+  if (dirty) { toast("请先点底部「保存并应用」，再发送（发送用的是已保存的群号与开关）", true); return; }
+  try {
+    const res = await api("/api/maps/send", { method: "POST", body: JSON.stringify({ cache_id: cacheId, note: $("#maps-note").value.trim() }) });
+    if (res.ok) toast(`已发送到群 ${(res.sent || []).join("、")}${(res.failed || []).length ? "；失败：" + res.failed.join("、") : ""}`);
+    else toast("发送失败：" + (res.error || "QQ 机器人未连接"), true);
+    loadMaps();
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("发送失败：" + (e.message || e), true);
+  }
+}
+
+function renderMapsCache() {
+  const box = $("#maps-cache");
+  if (!box || !MAPS) return;
+  const items = MAPS.cache || [];
+  if (!items.length) {
+    box.innerHTML = `<div class="small" style="color:var(--muted)">还没有生成过图。生成后会自动缓存，下次再查同一张图直接复用。</div>`;
+    return;
+  }
+  box.innerHTML = items.map(it => {
+    const url = `/api/maps/image/${encodeURIComponent(it.id)}?v=${Math.floor(Number(it.created_ts || 0))}`;
+    const ts = it.created_ts ? new Date(Number(it.created_ts) * 1000).toLocaleString() : "";
+    const kind = it.kind === "spawn" ? "龙刷新" : "资源";
+    const amount = it.cluster ? `${Number(it.nodes || 0)} 个节点 · ${Number(it.count || 0)} 处` : `${Number(it.count || 0)} 处刷新点`;
+    return `<div class="maps-cache-item" data-cid="${esc(it.id)}">
+      <img data-src="${esc(url)}" alt="${esc(it.title || "")}">
+      <div class="nm" title="${esc(it.title || "")}">${esc(it.title || it.id)}</div>
+      <div class="meta" title="${esc(amount + " · " + ts)}">${esc(kind)} · ${esc(amount)}</div>
+      <button class="btn" type="button" data-send-cache="${esc(it.id)}">发送到群</button>
+    </div>`;
+  }).join("");
+  hydrateMapImages(box);
+}
+
+function renderMapsLogs() {
+  const ul = $("#maps-logs");
+  if (!ul || !MAPS) return;
+  const logs = MAPS.logs || [];
+  if (!logs.length) { ul.innerHTML = `<li>还没有发送记录</li>`; return; }
+  ul.innerHTML = logs.slice(0, 20).map(l => {
+    const via = l.via === "group" ? "群指令" : "面板";
+    const gs = (l.groups || []).join("、") || "—";
+    return `<li><span class="t">${esc(String(l.time || "").slice(5))}</span><span>${esc(l.title || l.cache_id || "")}</span>` +
+      `<span>→ ${esc(gs)}</span><span class="${l.ok ? "ok" : "fail"}">${l.ok ? "成功" : "失败"}</span>` +
+      `<span>${esc(via)}</span>${l.note ? `<span>备注：${esc(l.note)}</span>` : ""}` +
+      `${!l.ok && l.error ? `<span style="color:var(--danger)">${esc(l.error)}</span>` : ""}</li>`;
+  }).join("");
+}
+
+async function checkAutoStartNow() {
+  const btn = $("#autostart-check-btn");
+  btn.disabled = true;
+  try {
+    const cfg = collectForm();
+    const res = await api("/api/auto_start/check", { method: "POST", body: JSON.stringify({ auto_start: cfg.auto_start || {} }) });
+    if (res.state) updateStatus(res.state);
+    const r = res.result || {};
+    const s = r.summary || {};
+    if (res.ok) {
+      const started = (r.started || []).length;
+      toast(`检测完成：运行中 ${Number(s.running || 0)} · 已停止 ${Number(s.stopped || 0)} · 其它 ${Number(s.other || 0)}` +
+        (started ? `，已自动开启 ${started} 台` : "") +
+        (res.dry_run ? "（按当前填写未保存的设置测试，未自动开服）" : ""));
+    } else {
+      toast("检测失败：" + (res.error || "请查看下方状态"), true);
+    }
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("检测失败：" + (e.message || e), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ---------------- plugin deploy ----------------
+
+async function uploadDll() {
+  const input = $("#plugin-file");
+  const f = input.files && input.files[0];
+  if (!f) { toast("请先点「选择文件」选中编译好的 CrossChat.dll", true); return; }
+  const headers = { "Content-Type": "application/octet-stream" };
+  if (password()) headers["X-Password"] = password();
+  const btn = $("#plugin-upload-btn");
+  btn.disabled = true;
+  try {
+    const resp = await fetch("/api/plugin/upload", { method: "POST", headers, body: await f.arrayBuffer() });
+    if (resp.status === 401) { showLogin(); return; }
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.ok) throw new Error(data.error || ("HTTP " + resp.status));
+    toast(`已上传 ${f.name}（${(Number(data.size || 0) / 1024).toFixed(0)} KB）`);
+    input.value = "";
+    if (data.state) updateStatus(data.state);
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("上传失败：" + (e.message || e), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deployPlugin() {
+  if (!confirm("确定把 CrossChat.dll 部署到列表里的所有服务器实例吗？\n已有同名 DLL 会被覆盖；实例里已有的插件 config.json 不会被改动。")) return;
+  const btn = $("#plugin-deploy-btn");
+  btn.disabled = true;
+  try {
+    const headers = { "Content-Type": "application/json" };
+    if (password()) headers["X-Password"] = password();
+    const rootInput = document.querySelector('[data-path="servers_root"]');
+    const rootVal = rootInput ? rootInput.value.trim() : "";
+    const resp = await fetch("/api/plugin/deploy", { method: "POST", headers, body: JSON.stringify({ root: rootVal }) });
+    if (resp.status === 401) { showLogin(); return; }
+    const data = await resp.json().catch(() => ({}));
+    if (data.result) {
+      renderDeployResult(data.result);
+      if (rootInput && data.result.root) rootInput.value = data.result.root;
+    }
+    if (data.state) updateStatus(data.state);
+    if (data.ok) {
+      const okN = ((data.result || {}).results || []).filter(x => x.ok).length;
+      toast(`部署完成：成功 ${okN} 个实例`);
+    } else {
+      toast("部署失败：" + (data.error || "请看下方结果明细"), true);
+      if (!data.result) renderDeployResult(null);
+    }
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("部署失败：" + (e.message || e), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function discoverPlugin() {
+  const btn = $("#plugin-discover-btn");
+  const input = document.querySelector('[data-path="servers_root"]');
+  const hint = input ? input.value.trim() : "";
+  const box = $("#plugin-discover-result");
+  btn.disabled = true;
+  if (box) box.innerHTML = `<div class="small" style="margin-top:8px">正在自动寻找服务器实例路径（会读取开服器配置并扫描磁盘，通常几秒）…</div>`;
+  try {
+    const headers = { "Content-Type": "application/json" };
+    if (password()) headers["X-Password"] = password();
+    const resp = await fetch("/api/plugin/discover", { method: "POST", headers, body: JSON.stringify({ hint }) });
+    if (resp.status === 401) { showLogin(); return; }
+    const data = await resp.json().catch(() => ({}));
+    if (data.state) updateStatus(data.state);
+    if (data.ok) {
+      if (input) input.value = data.best;
+      const roots = data.roots || [];
+      const insts = data.instances || [];
+      if (box) {
+        box.innerHTML = `<div class="small" style="margin-top:8px">✅ 已自动找到实例根目录并填入输入框（已保存）。共找到 ${insts.length} 个实例：</div>` +
+          `<ul class="result-list">` + roots.map(r =>
+            `<li>✅ <span class="mono">${esc(r.path)}</span>：${(r.instances || []).length} 个实例（${esc((r.instances || []).join("、"))}` +
+            `${r.arkapi != null ? `；其中 ${r.arkapi} 个已安装 AsaApi` : ""}）</li>`).join("") +
+          `</ul>`;
+      }
+      toast("已找到服务器实例根目录：" + data.best);
+      loadPluginStatusSoon();
+    } else {
+      const msg = data.error || "没有找到服务器实例";
+      if (box) box.innerHTML = `<div class="small" style="margin-top:8px;color:var(--danger)">❌ ${esc(msg)}` +
+        `${hint ? `（已优先从「${esc(hint)}」查找）` : ""}</div>`;
+      toast("没有自动找到服务器路径：" + msg, true);
+    }
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("自动寻找路径失败：" + (e.message || e), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function loadPluginStatusSoon() {
+  try {
+    const r = await api("/api/plugin/refresh", { method: "POST", body: "{}" });
+    if (r.state) updateStatus(r.state);
+  } catch (e) { /* 状态会由定时轮询刷新 */ }
+}
+
+async function refreshPlugin() {
+  const btn = $("#plugin-refresh-btn");
+  btn.disabled = true;
+  try {
+    const r = await api("/api/plugin/refresh", { method: "POST", body: "{}" });
+    if (r.state) updateStatus(r.state);
+    toast("已重新扫描插件与实例状态");
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("刷新失败：" + (e.message || e), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ---------------- logs ----------------
+
+async function loadLogs(showToast = false) {
+  try {
+    const lines = Number($("#log-lines").value || 400);
+    const res = await api("/api/logs?lines=" + lines);
+    const view = $("#log-view");
+    view.textContent = res.text || "（日志文件还是空的）";
+    view.scrollTop = view.scrollHeight;
+    $("#log-meta").textContent = res.exists
+      ? `日志文件：${res.path}（${(Number(res.size || 0) / 1024).toFixed(1)} KB，显示最后 ${res.lines} 行，每 8 秒自动刷新）`
+      : `日志文件还不存在：${res.path}`;
+    if (showToast) toast("日志已刷新");
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized" && showToast) toast("读取日志失败：" + (e.message || e), true);
+  }
+}
+
+async function downloadLogs() {
+  try {
+    const headers = {};
+    if (password()) headers["X-Password"] = password();
+    const resp = await fetch("/api/logs/download", { headers });
+    if (resp.status === 401) { showLogin(); return; }
+    if (!resp.ok) {
+      let msg = "HTTP " + resp.status;
+      try { const j = await resp.json(); if (j.error) msg = j.error; } catch (_) { /* ignore */ }
+      throw new Error(msg);
+    }
+    const blob = await resp.blob();
+    const cd = resp.headers.get("Content-Disposition") || "";
+    const m = /filename="?([^";]+)"?/.exec(cd);
+    const name = m ? m[1] : "crosschat-log.log";
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast("日志文件已开始下载");
+  } catch (e) {
+    toast("下载日志失败：" + (e.message || e), true);
+  }
+}
+
+// ---------------- events ----------------
+
+document.addEventListener("input", (e) => {
+  if (e.target.closest("#login")) return;
+  if (e.target.closest("[data-path], #map-rows, #template-list, #binding-rows, #color-grid")) markDirty();
+  if (e.target.matches && e.target.matches('[data-path="resource_map.group_ids"], [data-path="ark_update.group_ids"], [data-path="hanhua_update.group_ids"]')) refreshGroupHints();
+});
+document.addEventListener("change", (e) => {
+  if (e.target.closest("#login")) return;
+  if (e.target.closest("[data-path], #map-rows, #template-list, #binding-rows, #color-grid")) markDirty();
+});
+
+$("#btn-save").addEventListener("click", save);
+$("#btn-test").addEventListener("click", sendTest);
+$("#btn-exit").addEventListener("click", async () => {
+  if (!confirm("确定要完全退出「更好的聊天互通」吗？\n\n退出后跨服聊天和 QQ 群转发都会停止（QQ 与 SnowLuma 会保持后台在线）。\n下次双击 CrossChat.exe 即可重新启动。")) return;
+  try {
+    await api("/api/shutdown", { method: "POST", body: "{}" });
+    toast("程序已退出，可以关闭这个页面了");
+    const btn = $("#btn-exit");
+    btn.disabled = true;
+    btn.textContent = "已退出";
+  } catch (e) {
+    toast("退出失败：" + e.message, true);
+  }
+});
+
+// 一键安装卡片里的按钮（含高级选项）
+$("#napcat-card").addEventListener("input", (e) => {
+  if (e.target.closest("#ext-ws, #ext-token, #ext-group")) markDirty();
+});
+
+let ncScanFound = [];
+
+function applyOnebotScan(f) {
+  if (!f) return;
+  const wsEl = $("#ext-ws"), tokEl = $("#ext-token");
+  if (wsEl) wsEl.value = f.url || ("ws://127.0.0.1:" + f.port);
+  if (tokEl && typeof f.access_token === "string" && f.access_token) tokEl.value = f.access_token;
+  markDirty();
+  toast(`已填入 QQ ${f.qq}${f.nickname ? "（" + f.nickname + "）" : ""} · ${f.url}，点底部「保存并应用」生效`);
+}
+
+$("#napcat-card").addEventListener("click", async (e) => {
+  const copyBtn = e.target.closest("[data-sl-copy]");
+  if (copyBtn) {
+    const txt = copyBtn.dataset.slCopy || "";
+    try {
+      await navigator.clipboard.writeText(txt);
+      toast("密码已复制，去 SnowLuma 后台粘贴即可");
+    } catch (_) {
+      prompt("请手动复制密码（Ctrl+C）：", txt);
+    }
+    return;
+  }
+  const useBtn = e.target.closest("[data-use-onebot]");
+  if (useBtn) {
+    applyOnebotScan(ncScanFound[Number(useBtn.dataset.useOnebot) || 0]);
+    return;
+  }
+  const btn = e.target.closest("[data-nc-action]");
+  if (!btn) return;
+  const action = btn.dataset.ncAction;
+  if (action && action.indexOf("sl_") === 0) {
+    const allBtns = $$("#napcat-card button");
+    try {
+      if (action === "sl_deploy" || action === "sl_redeploy") {
+        const slSt = (lastNcArgs && lastNcArgs.state && lastNcArgs.state.snowluma) || {};
+        const cfgEula = !!slSt.accept_eula || !!(CONFIG && CONFIG.snowluma && CONFIG.snowluma.accept_eula);
+        const chk = $("#sl-eula-chk");
+        const acceptNow = chk ? chk.checked : cfgEula;
+        if (!acceptNow) {
+          toast("请先勾选同意 SnowLuma 的 EULA 与隐私政策复选框", true);
+          return;
+        }
+        if (action === "sl_redeploy" && !confirm("将重新下载（或读取本地离线包）并覆盖 SnowLuma 程序文件（已保存的 QQ/网络配置保留），确定继续吗？")) return;
+        allBtns.forEach(b => { b.disabled = true; });
+        toast("已开始一键部署 SnowLuma，优先走国内镜像源下载…");
+        const r = await api("/api/snowluma/deploy", { method: "POST", body: JSON.stringify({ force: action === "sl_redeploy", accept_eula: true }) });
+        if (r && r.state) {
+          CONFIG = r.state.config || CONFIG;
+          setDirty(false);
+          renderForm();
+          updateStatus(r.state);
+        }
+      } else {
+        allBtns.forEach(b => { b.disabled = true; });
+        const urlMap = { sl_launch: "/api/snowluma/launch", sl_stop: "/api/snowluma/stop", sl_attach: "/api/snowluma/attach", sl_qq: "/api/snowluma/qq" };
+        if (action === "sl_stop" && !confirm("确定停止 SnowLuma 吗？（只停止接管桥接，不会退出你桌面上官方 QQ）")) {
+          allBtns.forEach(b => { b.disabled = false; });
+          return;
+        }
+        const r = await api(urlMap[action], { method: "POST", body: "{}" });
+        toast(r.message || "已执行");
+        if (r && r.state) updateStatus(r.state);
+        setTimeout(() => pollState(false), 1200);
+      }
+    } catch (err) {
+      toast("操作失败：" + (err.message || err), true);
+      allBtns.forEach(b => { b.disabled = false; });
+      setTimeout(() => pollState(false), 1200);
+    }
+    return;
+  }
+  if (action === "scan") {
+    const box = $("#nc-scan-result");
+    btn.disabled = true;
+    if (box) box.textContent = "正在检测本机已登录的 QQ 机器人（扫描常见 OneBot 端口）…";
+    try {
+      const res = await api("/api/onebot/scan", { method: "POST", body: "{}" });
+      ncScanFound = res.found || [];
+      if (!ncScanFound.length) {
+        if (box) box.innerHTML = `<span style="color:var(--warn)">没有在本机常见端口找到已登录的 OneBot 机器人。请确认已有框架已登录 QQ 并开启了 WebSocket 服务端（如 ws://127.0.0.1:3001），然后手动填写地址和 Token。</span>`;
+      } else if (ncScanFound.length === 1) {
+        applyOnebotScan(ncScanFound[0]);
+        if (box) box.innerHTML = `<span style="color:var(--green,#16a34a)">找到已登录的 QQ ${esc(ncScanFound[0].qq)}${ncScanFound[0].nickname ? "（" + esc(ncScanFound[0].nickname) + "）" : ""} @ ${esc(ncScanFound[0].url)}，已自动填入，点底部「保存并应用」。</span>`;
+      } else {
+        if (box) box.innerHTML = "找到多个已登录的 QQ 机器人，点一个使用：" + ncScanFound.map((f, i) =>
+          `<button class="btn" type="button" data-use-onebot="${i}" style="margin:4px 4px 0 0">QQ ${esc(f.qq)}${f.nickname ? "（" + esc(f.nickname) + "）" : ""} · ${esc(f.url)}</button>`).join("");
+      }
+    } catch (err) {
+      if (box) box.textContent = "检测失败：" + (err.message || err);
+    } finally {
+      btn.disabled = false;
+    }
+    return;
+  }
+  if (action === "test") { sendTest(); return; }
+  if (action === "reinstall" && !confirm("确定要重新下载 QQ 机器人程序吗？（很小，不会下载 QQ）已有程序文件会被覆盖重装，配置保留。")) return;
+  if (action === "stop" && !confirm("确定停止自带 QQ 机器人（NapCat）吗？停止后自带 NapCat 的 QQ 会下线（不影响 SnowLuma 等其它框架）。")) return;
+  const btns = $$("#napcat-card [data-nc-action]");
+  btns.forEach(b => { b.disabled = true; });
+  try {
+    if (action === "install") {
+      toast("开始下载安装，请稍候…");
+      await api("/api/napcat/install", { method: "POST", body: JSON.stringify({ force: false }) });
+    } else if (action === "reinstall") {
+      toast("开始重新安装，请稍候…");
+      await api("/api/napcat/install", { method: "POST", body: JSON.stringify({ force: true }) });
+    } else if (action === "launch") {
+      toast("正在启动 QQ 机器人…");
+      await api("/api/napcat/launch", { method: "POST", body: JSON.stringify({}) });
+    } else if (action === "stop") {
+      const r = await api("/api/napcat/stop", { method: "POST", body: JSON.stringify({}) });
+      toast(r.message || "已停止 QQ 机器人");
+      if (r.state) { updateStatus(r.state); }
+    } else if (action === "check") {
+      toast("正在刷新下载源…");
+      const r = await api("/api/napcat/check", { method: "POST", body: JSON.stringify({}) });
+      if (r.state) { updateStatus(r.state); }
+      toast("下载源已刷新");
+    }
+    pollState(false);
+  } catch (err) {
+    if (String(err.message || err) !== "unauthorized") toast("操作失败：" + (err.message || err), true);
+  } finally {
+    btns.forEach(b => { b.disabled = false; });
+  }
+});
+
+// 颜色选择器
+for (const key of COLOR_KEYS) {
+  const pick = $("#color-pick-" + key);
+  const text = $("#color-text-" + key);
+  const prev = $("#color-prev-" + key);
+  pick.addEventListener("input", () => {
+    const old = parseRgba(text.value);
+    const rgb = hexToRgb(pick.value);
+    const c = { r: rgb.r, g: rgb.g, b: rgb.b, a: old.a };
+    text.value = formatRgba(c);
+    prev.style.color = rgbaCss(c);
+    renderColorPreviewLine();
+    markDirty();
+  });
+  text.addEventListener("input", () => {
+    refreshColorPreview();
+    markDirty();
+  });
+}
+$("#color-enabled").addEventListener("change", () => renderColorPreviewLine());
+$("#color-reset").addEventListener("click", () => {
+  for (const key of COLOR_KEYS) $("#color-text-" + key).value = DEFAULT_COLORS[key];
+  refreshColorPreview();
+  markDirty();
+  toast("已恢复默认颜色，记得点「保存并应用」");
+});
+
+// 绑定表格
+$("#add-binding").addEventListener("click", () => {
+  const n = $$("#binding-rows tr").length + 1;
+  addBindingRow({
+    name: "机器人 " + n,
+    ws_url: "ws://127.0.0.1:" + (3000 + n),
+    access_token: "",
+    bot_qq: 0,
+    group_id: 0,
+    enabled: true,
+  });
+  markDirty();
+});
+$("#add-map").addEventListener("click", () => { addMapRow({ name: "", alias: "", log: "", enabled: true }); markDirty(); });
+// 按开服器 profile 名字（JB / WE …）回填地图「显示名」
+$("#fill-asm-names").addEventListener("click", () => {
+  let n = 0;
+  for (const tr of $$("#map-rows tr")) {
+    const nameEl = tr.querySelector('[data-map="name"]');
+    const aliasEl = tr.querySelector('[data-map="alias"]');
+    if (!nameEl || !aliasEl) continue;
+    const info = asmNameByMap[String(nameEl.value || "").trim()];
+    if (info && info.asm_name) { aliasEl.value = info.asm_name; n++; }
+  }
+  if (n) {
+    markDirty();
+    renderMapAsmNames();
+    renderTargetList();
+    toast(`已按开服器名字填入 ${n} 行「显示名」，记得点底部「保存并应用」`);
+  } else {
+    toast("没有匹配到开服器名字：请先设置「服务器实例根目录」并确认日志路径，保存并应用后再点", true);
+  }
+});
+
+// 定时任务按钮
+$("#tasks-card").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-task-run]");
+  if (!btn) return;
+  runTask(btn.dataset.taskRun);
+});
+
+// 自动开服监控按钮
+$("#autostart-check-btn").addEventListener("click", checkAutoStartNow);
+$("#ark-update-check-btn").addEventListener("click", checkArkUpdateNow);
+$("#ark-update-test-btn").addEventListener("click", sendArkUpdateLatest);
+
+const ARK_DEFAULT_DISCORD_CID = "735188487615283232";
+function setDiscordChannelInput(val) {
+  const inp = document.querySelector('[data-path="ark_update.discord_channel_id"]');
+  if (inp) { inp.value = val; markDirty(); }
+}
+function fillDiscordChannelSelect(list) {
+  const sel = $("#ark-discord-channel-select");
+  if (!sel) return;
+  sel.innerHTML = "";
+  list.forEach(c => {
+    const opt = document.createElement("option");
+    opt.value = c.channel_id;
+    opt.textContent = `${c.guild_name} / #${c.channel_name}（${c.channel_id}）`;
+    sel.appendChild(opt);
+  });
+  $("#ark-discord-picker").style.display = list.length ? "block" : "none";
+}
+async function fetchDiscordChannels(mode) {
+  const inp = document.querySelector('[data-path="ark_update.discord_token"]');
+  const cidInp = document.querySelector('[data-path="ark_update.discord_channel_id"]');
+  const token = inp ? String(inp.value || "").trim() : "";
+  const help = $("#ark-discord-help");
+  if (!token) { toast("请先在上面填写 Discord Bot Token", true); return; }
+  const btnA = $("#ark-discord-auto-btn"), btnP = $("#ark-discord-pick-btn");
+  btnA.disabled = true; btnP.disabled = true;
+  try {
+    help.textContent = mode === "auto" ? "正在用 Token 扫描机器人所在频道，寻找官方补丁频道的转发…" : "正在读取机器人所在的频道列表…";
+    const res = await api("/api/ark_update/discord_channels", {
+      method: "POST",
+      body: JSON.stringify({
+        mode, token,
+        source_id: cidInp ? String(cidInp.value || "").trim() : ARK_DEFAULT_DISCORD_CID,
+        ark_update: { discord_token: token },
+      }),
+    });
+    if (!res.ok) { help.textContent = "失败：" + (res.error || "未知错误"); toast(res.error || "操作失败", true); return; }
+    if (mode === "list") {
+      fillDiscordChannelSelect(res.channels || []);
+      help.textContent = `找到 ${(res.channels || []).length} 个可选频道，请在下方下拉框选择你的接收频道`;
+      return;
+    }
+    if (res.found && res.channel_id) {
+      setDiscordChannelInput(res.channel_id);
+      $("#ark-discord-picker").style.display = "none";
+      help.textContent = `已识别并填入：${res.guild_name} / #${res.channel_name}（点底部「保存并应用」生效）`;
+      toast(`已找到你的接收频道：${res.guild_name} / #${res.channel_name}，记得点底部保存并应用`);
+    } else {
+      fillDiscordChannelSelect(res.channels || []);
+      help.textContent = res.error || "未自动识别到，请从下方列表选择";
+      toast(res.error || "未自动识别到接收频道", true);
+    }
+  } catch (e) {
+    help.textContent = "请求失败：" + (e.message || e);
+    toast("Discord 频道查询失败：" + (e.message || e), true);
+  } finally {
+    btnA.disabled = false; btnP.disabled = false;
+  }
+}
+if ($("#ark-discord-auto-btn")) $("#ark-discord-auto-btn").addEventListener("click", () => fetchDiscordChannels("auto"));
+if ($("#ark-discord-pick-btn")) $("#ark-discord-pick-btn").addEventListener("click", () => fetchDiscordChannels("list"));
+if ($("#ark-discord-default-btn")) $("#ark-discord-default-btn").addEventListener("click", () => {
+  setDiscordChannelInput(ARK_DEFAULT_DISCORD_CID);
+  $("#ark-discord-picker").style.display = "none";
+  $("#ark-discord-help").textContent = "已恢复官方补丁频道 " + ARK_DEFAULT_DISCORD_CID;
+});
+if ($("#ark-discord-channel-select")) $("#ark-discord-channel-select").addEventListener("change", (e) => {
+  if (e.target.value) {
+    setDiscordChannelInput(e.target.value);
+    toast("已填入所选频道 ID，记得点底部「保存并应用」");
+  }
+});
+$("#hanhua-update-check-btn").addEventListener("click", checkHanhuaUpdateNow);
+$("#hanhua-update-test-btn").addEventListener("click", sendHanhuaUpdateLatest);
+
+// 资源分布 / 龙刷新密度图
+$("#maps-map-list").addEventListener("click", (e) => {
+  const b = e.target.closest(".maps-map");
+  if (b) selectMap(b.dataset.mapId);
+});
+$("#maps-gen-res").addEventListener("click", () => mapsGenerate("res"));
+$("#maps-gen-spawn").addEventListener("click", () => mapsGenerate("spawn"));
+$("#maps-spawn").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); mapsGenerate("spawn"); }
+});
+$("#maps-send").addEventListener("click", mapsSendCurrent);
+$("#maps-reload").addEventListener("click", async () => {
+  await loadMaps();
+  toast(MAPS_ERR ? "读取失败：" + MAPS_ERR : "已刷新地图、缓存与发送记录", !!MAPS_ERR);
+});
+$("#mapdata-deploy-box").addEventListener("click", (e) => {
+  if (e.target && e.target.id === "mapdata-deploy-btn") mapdataDeployClick();
+});
+$("#maps-cache").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-send-cache]");
+  if (b) mapsSendCache(b.dataset.sendCache);
+});
+$("#nc-mode").addEventListener("change", () => {
+  if ($("#nc-mode").value === "snowluma") {
+    ncSig = "";
+    slSig = "";
+    if (lastNcArgs) updateNapcat(lastNcArgs.nc, lastNcArgs.state);
+    toast("已切换到 SnowLuma：直接点卡片里的「一键部署 SnowLuma」即可（会自动保存接入方式）");
+  } else {
+    slSig = "";
+    if (lastNcArgs) updateNapcat(lastNcArgs.nc, lastNcArgs.state);
+    toast("接入方式已修改，点底部「保存并应用」后生效");
+  }
+});
+
+// 插件部署按钮
+$("#plugin-upload-btn").addEventListener("click", uploadDll);
+$("#plugin-deploy-btn").addEventListener("click", deployPlugin);
+$("#plugin-discover-btn").addEventListener("click", discoverPlugin);
+$("#plugin-refresh-btn").addEventListener("click", refreshPlugin);
+
+// 运行日志按钮
+$("#log-refresh").addEventListener("click", () => loadLogs(true));
+$("#log-download").addEventListener("click", downloadLogs);
+$("#log-lines").addEventListener("change", () => loadLogs(false));
+
+$("#login-btn").addEventListener("click", () => {
+  sessionStorage.setItem("cc_pwd", $("#login-pwd").value);
+  $("#login").classList.remove("show");
+  pollState(true);
+  loadLogs(false);
+  loadMaps();
+});
+$("#login-pwd").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#login-btn").click(); });
+
+window.addEventListener("beforeunload", (e) => {
+  if (dirty) { e.preventDefault(); e.returnValue = ""; }
+});
+
+// ---------------- 一键检查与安装软件更新 ----------------
+let UPD_MODAL_TIMER = null;
+let UPD_RESTART_POLLING = false;
+
+function updateUpdatePill(u) {
+  const btn = $("#btn-update");
+  if (!btn) return;
+  if (u.phase === "restarting" || u.phase === "installing") {
+    btn.textContent = "正在更新…";
+    btn.classList.add("upd-new");
+    btn.title = u.message || "正在安装更新";
+  } else if (u.phase === "downloading") {
+    btn.textContent = `下载更新 ${Number(u.percent || 0).toFixed(0)}%`;
+    btn.classList.add("upd-new");
+    btn.title = u.message || "正在下载新版本";
+  } else if (u.available) {
+    btn.textContent = `⬆ 新版本 v${u.latest_version}`;
+    btn.classList.add("upd-new");
+    btn.title = "发现新版本，点击查看更新日志并一键安装";
+  } else {
+    btn.textContent = "检查更新";
+    btn.classList.remove("upd-new");
+    btn.title = `当前版本 v${u.current || ""}（点击查看更新日志/手动检查）`;
+  }
+}
+
+function openUpdateModal() {
+  $("#update-modal").classList.add("show");
+  loadUpdateInfo(false);
+  if (UPD_MODAL_TIMER) clearInterval(UPD_MODAL_TIMER);
+  UPD_MODAL_TIMER = setInterval(() => loadUpdateInfo(false), 1200);
+}
+
+function closeUpdateModal() {
+  if (UPD_RESTART_POLLING) {
+    toast("程序正在重启更新，页面会自动恢复，请不要手动关闭电脑上的程序", true);
+    return;
+  }
+  $("#update-modal").classList.remove("show");
+  if (UPD_MODAL_TIMER) { clearInterval(UPD_MODAL_TIMER); UPD_MODAL_TIMER = null; }
+}
+
+async function loadUpdateInfo(refresh) {
+  const body = $("#update-body");
+  const applyBtn = $("#update-apply");
+  const recheckBtn = $("#update-recheck");
+  try {
+    const info = await api(refresh ? "/api/update/check" : "/api/update/info",
+      refresh ? { method: "POST", body: "{}" } : {});
+    updateUpdatePill(info);
+    const phase = info.phase || "idle";
+    const busy = phase === "downloading" || phase === "installing";
+    if (phase === "restarting") {
+      body.innerHTML = `<div style="padding:18px 0;text-align:center"><b>正在安装新版本 v${esc(info.latest_version || "")} 并自动重启…</b>`
+        + `<div class="small" style="margin-top:10px">QQ 机器人和 SnowLuma 会在后台保持在线，本页面稍后会自动刷新，请不要手动结束进程。</div></div>`;
+      applyBtn.style.display = "none";
+      recheckBtn.disabled = true;
+      startRestartPolling(info.latest_version);
+      return;
+    }
+
+    let html = `<div style="display:flex;gap:18px;flex-wrap:wrap;font-size:13.5px;margin-bottom:8px">`
+      + `<span>当前版本：<b>v${esc(info.current || "")}</b></span>`
+      + `<span>最新版本：<b style="color:${info.available ? "var(--warn)" : "var(--ok)"}">v${esc(info.latest_version || info.current || "")}</b></span>`
+      + (info.published_at ? `<span style="color:var(--muted)">发布于 ${esc(info.published_at)}</span>` : "")
+      + `</div>`;
+    if (info.size) html += `<div class="small" style="margin-bottom:4px">本体安装包大小：约 ${(Number(info.size) / 1048576).toFixed(1)} MB（不含地图数据包，国内镜像加速下载）</div>`;
+
+    if (busy) {
+      html += `<div class="upd-bar-wrap"><div class="upd-bar" style="width:${Math.min(100, Number(info.percent || 0))}%"></div></div>`
+        + `<div class="small">${esc(info.message || "正在下载…")}</div>`;
+      applyBtn.style.display = "none";
+      recheckBtn.disabled = true;
+    } else {
+      recheckBtn.disabled = !!info.checking;
+      recheckBtn.textContent = info.checking ? "检查中…" : "重新检查";
+      if (info.check_error) {
+        html += `<div class="small" style="color:var(--warn);margin:8px 0">本次联网检查未成功（${esc(info.check_error)}），可点「重新检查」重试。</div>`;
+      }
+      if (info.error || phase === "error") {
+        html += `<div style="color:var(--danger);margin:8px 0;font-size:13px">更新失败：${esc(info.error || info.message || "")}</div>`;
+      }
+      html += `<div class="small" style="color:var(--muted);margin-top:6px">更新日志：</div>`;
+      html += `<pre class="upd-pre">${esc(info.notes || (info.available ? "" : "当前没有新版本的更新日志。点下方「重新检查」可手动查询最新版本。"))}</pre>`;
+      if (info.available && info.frozen) {
+        applyBtn.style.display = "";
+        applyBtn.textContent = phase === "error" ? `重试下载安装 v${info.latest_version}` : `一键下载安装 v${info.latest_version}`;
+      } else {
+        applyBtn.style.display = "none";
+        if (info.available && !info.frozen) {
+          html += `<div class="small" style="color:var(--muted)">当前是源码运行模式，不能自动替换 exe，请用打包后的 CrossChat.exe。</div>`;
+        } else if (!info.available) {
+          html += `<div class="small" style="color:var(--ok)">当前已是最新版本（或已自动检查过）。</div>`;
+        }
+      }
+    }
+    body.innerHTML = html;
+  } catch (e) {
+    if (String(e.message || e) === "unauthorized") return;
+    if (!UPD_RESTART_POLLING) {
+      body.innerHTML = `<div style="color:var(--danger)">读取失败：${esc(e.message || e)}</div>`;
+    }
+  }
+}
+
+async function startApplyUpdate() {
+  const infoVer = $("#update-apply").textContent || "新版本";
+  if (!confirm(`确定要${infoVer} 吗？\n\n流程：后台优先走国内镜像下载新程序并校验完整性 → 自动关闭旧程序 → 自动替换并重新启动。\n整个过程通常几十秒到几分钟，面板会自动恢复；QQ 机器人和已部署的地图数据包都不受影响。`)) return;
+  try {
+    await api("/api/update/apply", { method: "POST", body: "{}" });
+    toast("已开始下载/安装更新，请勿重复点击");
+    loadUpdateInfo(false);
+  } catch (e) {
+    toast("无法开始更新：" + (e.message || e), true);
+  }
+}
+
+function startRestartPolling(targetVer) {
+  if (UPD_RESTART_POLLING) return;
+  UPD_RESTART_POLLING = true;
+  if (UPD_MODAL_TIMER) { clearInterval(UPD_MODAL_TIMER); UPD_MODAL_TIMER = null; }
+  let tries = 0;
+  const timer = setInterval(async () => {
+    tries++;
+    try {
+      const r = await fetch("/api/state", { headers: password() ? { "X-Password": password() } : {} });
+      if (r.ok) {
+        const st = await r.json();
+        if (st && st.version && (!targetVer || st.version === targetVer || _verCmpJs(st.version, targetVer) >= 0)) {
+          clearInterval(timer);
+          UPD_RESTART_POLLING = false;
+          toast(`更新成功！当前版本 v${st.version}`);
+          setTimeout(() => location.reload(), 800);
+          return;
+        }
+      }
+    } catch (_) { /* 重启期间连不上属于正常 */ }
+    if (tries > 150) {
+      clearInterval(timer);
+      UPD_RESTART_POLLING = false;
+      const body = $("#update-body");
+      if (body) body.innerHTML = `<div style="color:var(--warn)">自动刷新等待超时：请手动刷新本页面查看是否已完成更新；如长时间未恢复，请到服务器上双击 CrossChat.exe 启动。</div>`;
+    }
+  }, 2000);
+}
+
+function _verCmpJs(a, b) {
+  const pa = String(a || "0").split(".").map(n => parseInt(n, 10) || 0);
+  const pb = String(b || "0").split(".").map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  }
+  return 0;
+}
+
+$("#btn-update").addEventListener("click", openUpdateModal);
+$("#update-close").addEventListener("click", closeUpdateModal);
+$("#update-recheck").addEventListener("click", () => loadUpdateInfo(true));
+$("#update-apply").addEventListener("click", startApplyUpdate);
+
+// 若刚自动更新重启过，首次打开面板时弹出结果提示
+setTimeout(async () => {
+  try {
+    const info = await api("/api/update/info");
+    if (info && info.last_result && info.last_result.time) {
+      const key = "cc_upd_seen_" + info.last_result.time + "_" + (info.last_result.version || "");
+      if (!sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, "1");
+        toast(info.last_result.message || (info.last_result.ok ? "已自动更新完成" : "上次更新未完成"), !info.last_result.ok);
+      }
+    }
+  } catch (_) { /* ignore */ }
+}, 1800);
+
+// start
+pollState(true);
+loadLogs(false);
+loadMaps();
+stateTimer = setInterval(() => pollState(false), 3000);
+setInterval(() => {
+  const lv = $("#log-view");
+  if (lv && lv.offsetParent !== null) loadLogs(false);
+}, 8000);
+</script>
+</body>
+</html>
