@@ -39,7 +39,7 @@ namespace CrossChat
 {
 	constexpr const char* kHookName = "AShooterPlayerController.ServerSendChatMessage_Implementation(FString&,EChatSendMode::Type,int)";
 	constexpr const char* kTimerId = "CrossChatPump";
-	constexpr const char* kPluginVersion = "1.2.0";
+	constexpr const char* kPluginVersion = "1.2.1";
 
 	struct Config
 	{
@@ -70,6 +70,7 @@ namespace CrossChat
 
 	std::mutex g_in_mutex;
 	std::vector<IncomingChat> g_incoming;
+	std::vector<std::string> g_profile_reqs;
 
 	inline std::string ToUtf8(const FString& s)
 	{
@@ -273,6 +274,16 @@ namespace CrossChat
 			std::lock_guard<std::mutex> lock(g_in_mutex);
 			g_incoming.push_back(std::move(msg));
 		}
+		else if (type == "query_profile")
+		{
+			// 由 bot 在生成「我的信息」时请求：把 eos 放入队列，交给游戏线程 OnTimerPump 安全读取后回传
+			const std::string eos_id = j.value("eos", std::string(""));
+			if (eos_id.empty())
+				return;
+			std::lock_guard<std::mutex> lock(g_in_mutex);
+			if (g_profile_reqs.size() < 200)
+				g_profile_reqs.push_back(eos_id);
+		}
 	}
 
 	SOCKET ConnectToHub()
@@ -408,8 +419,76 @@ namespace CrossChat
 	// ------------------------------------------------------------------
 
 	// AsaApi 每秒在游戏线程回调一次
+	// 在游戏线程采集角色档案：player_id 取角色存档 PlayerDataID（如 138282074），
+	// 不再使用 PlayerState.PlayerIdField()（那是引擎内部小序号，如 289，不是角色ID）
+	void FillProfileJson(AShooterPlayerController* player_controller, nlohmann::json& j)
+	{
+		try
+		{
+			if (player_controller->PlayerStateField().Get() != nullptr)
+			{
+				auto* state = static_cast<AShooterPlayerState*>(player_controller->PlayerStateField().Get());
+				if (state != nullptr)
+				{
+					const int level = state->GetCharacterLevel();
+					if (level > 0)
+						j["level"] = level;
+					FTribeData& tribe = state->MyTribeDataField();
+					const std::string tribe_name = ToUtf8(tribe.TribeNameField());
+					if (!tribe_name.empty())
+						j["tribe"] = tribe_name;
+					const int tribe_id = tribe.TribeIDField();
+					if (tribe_id > 0)
+						j["tribe_id"] = tribe_id;
+				}
+			}
+			uint64_t ark_pid = 0;
+			auto* shooter_char = static_cast<AShooterCharacter*>(player_controller->GetPlayerCharacter());
+			if (shooter_char != nullptr && shooter_char->GetPlayerData() != nullptr)
+				ark_pid = static_cast<uint64_t>(shooter_char->GetPlayerData()->MyDataField()->PlayerDataIDField());
+			if (ark_pid == 0)
+				ark_pid = static_cast<uint64_t>(player_controller->LinkedPlayerIDField());
+			if (ark_pid != 0)
+				j["player_id"] = ark_pid;
+		}
+		catch (const std::exception& e)
+		{
+			Log::GetLog()->warn("CrossChat: 读取角色档案失败: {}", e.what());
+		}
+	}
+
 	void OnTimerPump()
 	{
+		// 先处理 bot 发来的实时档案查询（必须在 batch.empty() return 之前）
+		std::vector<std::string> reqs;
+		{
+			std::lock_guard<std::mutex> lock(g_in_mutex);
+			if (!g_profile_reqs.empty())
+				reqs.swap(g_profile_reqs);
+		}
+		for (const auto& eos_id : reqs)
+		{
+			try
+			{
+				AShooterPlayerController* target = AsaApi::GetApiUtils().FindPlayerFromEOSID(FromUtf8(eos_id));
+				if (target != nullptr)
+				{
+					nlohmann::json pj;
+					pj["type"] = "profile";
+					pj["map"] = g_cfg.map_name;
+					pj["port"] = g_cfg.server_port;
+					pj["player"] = ToUtf8(AsaApi::IApiUtils::GetCharacterName(target));
+					pj["eos"] = eos_id;
+					FillProfileJson(target, pj);
+					SendLine(DumpJson(pj));
+				}
+			}
+			catch (const std::exception& e)
+			{
+				Log::GetLog()->warn("CrossChat: 回传角色档案失败: {}", e.what());
+			}
+		}
+
 		std::vector<IncomingChat> batch;
 		{
 			std::lock_guard<std::mutex> lock(g_in_mutex);
@@ -470,33 +549,7 @@ namespace CrossChat
 		j["mode"] = mode;
 
 		// 以下档案字段尽力而为：任一取不到都不影响聊天转发
-		try
-		{
-			if (player_controller->PlayerStateField().Get() != nullptr)
-			{
-				auto* state = static_cast<AShooterPlayerState*>(player_controller->PlayerStateField().Get());
-				if (state != nullptr)
-				{
-					const int level = state->GetCharacterLevel();
-					if (level > 0)
-						j["level"] = level;
-					const int player_id = state->PlayerIdField();
-					if (player_id != 0)
-						j["player_id"] = player_id;
-					FTribeData& tribe = state->MyTribeDataField();
-					const std::string tribe_name = ToUtf8(tribe.TribeNameField());
-					if (!tribe_name.empty())
-						j["tribe"] = tribe_name;
-					const int tribe_id = tribe.TribeIDField();
-					if (tribe_id > 0)
-						j["tribe_id"] = tribe_id;
-				}
-			}
-		}
-		catch (const std::exception& e)
-		{
-			Log::GetLog()->warn("CrossChat: 读取角色档案失败(不影响聊天): {}", e.what());
-		}
+		FillProfileJson(player_controller, j);
 
 		SendLine(DumpJson(j));
 	}
