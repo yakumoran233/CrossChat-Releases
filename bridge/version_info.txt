@@ -2,8 +2,8 @@
 # PyInstaller 版本信息资源（右键 CrossChat.exe → 属性 → 详细信息）
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 9, 9, 0),
-    prodvers=(1, 9, 9, 0),
+    filevers=(1, 9, 10, 0),
+    prodvers=(1, 9, 10, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -18,11 +18,11 @@ VSVersionInfo(
         [
           StringStruct('CompanyName', 'CrossChat'),
           StringStruct('FileDescription', '更好的聊天互通 - 方舟：生存飞升 多地图聊天互通 + QQ 群桥接'),
-          StringStruct('FileVersion', '1.9.9.0'),
+          StringStruct('FileVersion', '1.9.10.0'),
           StringStruct('InternalName', 'CrossChat'),
           StringStruct('OriginalFilename', 'CrossChat.exe'),
           StringStruct('ProductName', '更好的聊天互通'),
-          StringStruct('ProductVersion', '1.9.9.0'),
+          StringStruct('ProductVersion', '1.9.10.0'),
         ]
       )
     ]),

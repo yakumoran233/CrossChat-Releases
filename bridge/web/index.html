@@ -328,10 +328,10 @@
               <input type="number" min="30" max="86400" data-path="ark_update.interval_sec" data-num="int">
             </label>
             <label class="f">Discord Bot Token（可选）
-              <input type="password" data-path="ark_update.discord_token" placeholder="留空 = 只用免费源（dinoindex + 官方论坛）">
+              <input type="password" data-path="ark_update.discord_token" placeholder="留空 = 只用免费源（官方补丁镜像 + dinoindex + 官方论坛）">
             </label>
-            <label class="f">Discord 频道 ID（已预填官方 ASA PC 补丁频道）
-              <input type="text" data-path="ark_update.discord_channel_id" placeholder="735188487615283232">
+            <label class="f">Discord 频道 ID（已预填官方 ASA #patch-notes 频道）
+              <input type="text" data-path="ark_update.discord_channel_id" placeholder="1319488362159276064">
             </label>
             <label class="f">SteamCMD 路径（可选）
               <input type="text" data-path="ark_update.steamcmd_path" placeholder="例如 D:\steamcmd\steamcmd.exe，留空不检测">
@@ -341,14 +341,15 @@
             <button class="btn" style="padding:5px 10px;font-size:12.5px" id="ark-discord-auto-btn" type="button">自动识别我的接收频道</button>
             <button class="btn" style="padding:5px 10px;font-size:12.5px" id="ark-discord-pick-btn" type="button">从列表选频道</button>
             <button class="btn" style="padding:5px 10px;font-size:12.5px" id="ark-discord-default-btn" type="button">恢复官方默认</button>
-            <span class="small" id="ark-discord-help">已预填官方补丁频道 735188487615283232；若填 Token 后提示 403/404，说明机器人不在官方大群，点「自动识别」即可</span>
+            <span class="small" id="ark-discord-help">已预填官方补丁频道 1319488362159276064；若填 Token 后提示 403/404，说明机器人不在官方大群，点「自动识别」即可</span>
           </div>
           <div id="ark-discord-picker" style="display:none;margin-top:6px">
             <select id="ark-discord-channel-select" style="max-width:100%;width:560px"></select>
           </div>
           <div class="checks" style="margin-top:8px">
+            <label class="chk"><input type="checkbox" data-path="ark_update.use_arkbaike"><span>官方补丁镜像 arkbaike（免费免 Token，含冬季仙境等官方 MOD 更新，自带中文）</span></label>
             <label class="chk"><input type="checkbox" data-path="ark_update.use_dinoindex"><span>dinoindex 补丁追踪（免费，小版本也能查到）</span></label>
-            <label class="chk"><input type="checkbox" data-path="ark_update.use_forum"><span>官方论坛 Server 帖（免费，大版本）</span></label>
+            <label class="chk"><input type="checkbox" data-path="ark_update.use_forum"><span>官方论坛 Server 大帖（默认关闭，内容太简略不进群公告）</span></label>
           </div>
           <div class="row" style="margin-top:8px">
             <label class="f">更新公告推送群号（多个群用中英文逗号分隔，例如 123456789, 987654321）
@@ -371,10 +372,11 @@
             <span class="small" id="ark-update-status">—</span>
           </div>
           <p class="small" style="margin:6px 0 0">
-            Discord 源是可选的：频道 ID 已预填官方「ASA PC 补丁」频道 <span class="mono">735188487615283232</span>。
+            冬季仙境这类「官方活动 MOD」走的是 MOD 版本号（如 v66），不在论坛大版本帖里；勾选上方的 <b>arkbaike 官方补丁镜像</b>（免 Token）即可连同冬季仙境 MOD、本体热修小版本一起收到，且自带中文翻译。
+            Discord 直连源是可选的：频道 ID 已预填官方 ASA「#patch-notes」频道 <span class="mono">1319488362159276064</span>。
             填入 Discord Bot Token 后，若你的机器人能直接读该频道会立即生效；若提示 403/404（普通机器人加不进官方大群），
             只需在 Discord 里把官方补丁频道右键「关注(Follow)」到你自己服务器的一个频道，再点上面的「自动识别我的接收频道」，程序会自动把 ID 换成你的接收频道。
-            <b>服务器不需要安装 Discord 客户端</b>，只要能访问 <span class="mono">discord.com</span> 即可；不配 Discord 也能用免费的 dinoindex + 官方论坛。
+            <b>服务器不需要安装 Discord 客户端</b>，只要能访问 <span class="mono">discord.com</span> 即可；不配 Discord 也能用免费的 arkbaike 镜像 + dinoindex + 官方论坛。
           </p>
         </div>
         <div class="row" style="margin-top:12px">
@@ -456,6 +458,27 @@
         <p class="small" style="margin:6px 0 4px" id="maps-groups-hint">—</p>
         <p class="small" style="margin:4px 0 12px" id="maps-status">正在读取…</p>
         <div id="mapdata-deploy-box" style="display:none;margin:6px 0 12px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--input)"></div>
+
+        <div id="alias-card" style="margin:10px 0 16px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--input)">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <b>称呼对照表 nicknames.txt（正式名 = 全部叫法）</b>
+            <span class="small" id="alias-summary">—</span>
+          </div>
+          <div class="small" style="margin:6px 0 8px;line-height:1.7">
+            txt 里已经<strong>预先列好了当前全部内置识别词</strong>（分 [龙]、[资源]、[地图] 三段）。格式是 <span class="mono">正式名=叫法1，叫法2，叫法3</span>（右边用逗号隔开，中英文逗号都行）。<br>
+            例如把 <span class="mono">南方巨兽龙=南方巨兽龙，南巨，南方</span> 改成 <span class="mono">南方巨兽龙=南方巨兽龙，南巨，南方，巨兽</span>，保存后群里发 <span class="mono">/分布 龙国 巨兽</span> 就能识别成南方巨兽龙。<br>
+            <b>不用重启、不用找我加</b>：用记事本改完保存几秒内自动生效；点「保存并立即生效」立刻写入并生效。右边删掉某个词保存后，该词不再按该行识别。一键更新本体不会覆盖这个 txt。
+          </div>
+          <div class="mono small" id="alias-path" style="margin-bottom:6px;word-break:break-all"></div>
+          <textarea id="alias-editor" class="mono" rows="16" spellcheck="false" style="line-height:1.55;font-size:12.5px" placeholder="正在读取 nicknames.txt…"></textarea>
+          <div id="alias-warnings" class="small" style="margin-top:6px;color:var(--warn);white-space:pre-line"></div>
+          <div class="btn-row" style="margin-top:8px;flex-wrap:wrap">
+            <button class="btn primary" type="button" id="alias-save-btn">保存并立即生效</button>
+            <button class="btn" type="button" id="alias-open-btn">用记事本打开 txt</button>
+            <button class="btn" type="button" id="alias-reload-btn">从 txt 重新读取</button>
+            <button class="btn" type="button" id="alias-reset-btn">恢复默认全量词表</button>
+          </div>
+        </div>
 
         <div id="maps-feature-body">
         <div class="maps-layout">
@@ -757,7 +780,8 @@
         <p class="sub">
           把 <span class="mono">CrossChat.dll</span> 一键装到各服务器实例的
           <span class="mono">ShooterGame\Binaries\Win64\ArkApi\Plugins\CrossChat\</span>（同时写入 <span class="mono">CrossChat.dll.arkapi</span>、<span class="mono">PluginInfo.json</span>，缺少时自动生成插件 <span class="mono">config.json</span>）。
-          <b>程序已内置编译好的 CrossChat.dll，无需编译、无需上传</b>：点「🔍 自动寻找服务器路径」会自动找出开服器存放各实例的文件夹并填好，再点「一键部署到各服务器实例」，然后重启各游戏实例即可。
+          <b>程序已内置编译好的 CrossChat.dll，无需编译、无需上传</b>：点「🔍 自动寻找服务器路径」会自动找出开服器存放各实例的文件夹并填好，再点「一键部署到各服务器实例」即可。
+          <b>游戏服开着也能直接部署</b>：默认走 AsaApi 官方热更新（写入 <span class="mono">CrossChat.dll.ArkApi</span>），运行中的实例会在几秒内自动替换并重载插件，<b>不用重启游戏服</b>；表格里「热更新待生效」消失就说明已加载新版。
         </p>
         <div id="plugin-status"><div class="small">正在读取…</div></div>
         <div class="row" style="margin-top:10px">
@@ -882,12 +906,14 @@ const FEATURES = [
   ["tame_tribe_dedupe", "同部落驯服防刷屏"],
   ["tame_batch", "驯服攒批播报"],
   ["player_death", "玩家被击杀通知"],
+  ["player_death_show_tribe", "玩家被击杀通知显示部落名（如「XX部落的迪亚波罗 - Lvl 125 被 … 击杀了」，无部落时不加前缀，默认关闭）"],
   ["dino_killed", "己方恐龙被击杀通知"],
   ["dino_killed_by_tribe", "自己人杀自己龙也要通知（同部落玩家击杀己方恐龙，默认关闭）"],
   ["tame_show_tribe", "驯服通知显示部落名（如「XX部落的迪亚波罗 驯服了 熔焰龙」，默认关闭）"],
   ["freeze", "冰冻（收龙）通知"],
   ["server_started", "开服提醒（服务器启动完成时发 QQ 群）"],
   ["resource_map", "资源分布 / 龙刷新密度图查询（/分布 查资源和龙，@机器人 可省略「分布」；仅限下方「资源分布」里填写的群号可用）"],
+  ["server_players", "服务器人数查询（@机器人 说 人数 / 在线人数 / 服务器人数 / 查询人数 等，回复总人数与有人地图人数；绑定群和资源分布群可用）"],
   ["tail_from_end", "只读取启动后的新日志"],
 ];
 const MY_INFO_FIELDS = [
@@ -1097,6 +1123,17 @@ function renderForm() {
       box.style.cssText = "flex-direction:column;align-items:stretch;gap:4px;cursor:default;justify-content:center";
       box.innerHTML = `<label style="display:flex;align-items:center;gap:9px;margin:0;cursor:pointer" title="全服累计驯服满 N 只合并成一条消息发送，每条前面带 [HH:MM] 现实驯服时间"><input type="checkbox" data-path="features.${key}" ${on ? "checked" : ""} style="width:16px;height:16px;accent-color:var(--accent);margin:0;flex:none"><span>${esc(label)}</span></label>`
         + `<div style="display:flex;align-items:center;gap:4px;padding-left:25px;font-size:12px;color:var(--muted)"><span>攒满</span><input type="number" min="1" max="1000" data-path="features.tame_batch_count" data-num="int" value="${esc(cnt)}" style="width:56px;padding:2px 4px;font-size:12px"><span>只一起发</span></div>`;
+      fc.appendChild(box);
+      continue;
+    }
+    if (key === "server_players") {
+      const on = !!(CONFIG.features && CONFIG.features[key] !== false);
+      const adminOnly = !!(CONFIG.features && CONFIG.features.server_players_admin_only);
+      const box = document.createElement("div");
+      box.className = "chk";
+      box.style.cssText = "flex-direction:column;align-items:stretch;gap:4px;cursor:default;justify-content:center";
+      box.innerHTML = `<label style="display:flex;align-items:center;gap:9px;margin:0;cursor:pointer" title="在群里 @机器人 发送 人数/在线人数 等关键词查询全服及各有人地图人数"><input type="checkbox" data-path="features.${key}" ${on ? "checked" : ""} style="width:16px;height:16px;accent-color:var(--accent);margin:0;flex:none"><span>${esc(label)}</span></label>`
+        + `<label style="display:flex;align-items:center;gap:6px;padding-left:25px;font-size:12px;color:var(--muted);margin:0;cursor:pointer" title="按 QQ 群成员身份（群主 owner / 管理员 admin）判断，开启后普通群成员查询会收到权限提示"><input type="checkbox" data-path="features.server_players_admin_only" ${adminOnly ? "checked" : ""} style="width:14px;height:14px;accent-color:var(--accent);margin:0;flex:none"><span>仅群主或群管理员可查询</span></label>`;
       fc.appendChild(box);
       continue;
     }
@@ -1465,11 +1502,12 @@ function renderPluginStatus(p) {
   p = p || {};
   const kb = (n) => (Number(n || 0) / 1024).toFixed(0) + " KB";
   let html = "";
-  const builtinDll = p.dll_found && /_MEI[^\\/]*[\\/]CrossChat\.dll$/i.test(p.dll_path || "");
+  const builtinDll = p.dll_found && (p.dll_source ? p.dll_source === "builtin" : /_MEI[^\\/]*[\\/]CrossChat\.dll$/i.test(p.dll_path || ""));
   html += `<div class="kv">${p.dll_found
-    ? `<span class="badge ok">DLL 已就绪${builtinDll ? "（程序内置）" : ""}</span>` +
+    ? `<span class="badge ok">DLL 已就绪${builtinDll ? "（程序内置）" : "（外部/手动上传）"}</span>` +
       (builtinDll ? `<span class="mono">CrossChat.dll</span>` : `<span class="mono">${esc(p.dll_path)}</span>`) +
-      `<span class="small">（${esc(kb(p.dll_size))}）</span>`
+      `<span class="small">（${esc(kb(p.dll_size))}）</span>` +
+      (!builtinDll ? ` <button class="btn" type="button" style="padding:2px 8px;font-size:12px" onclick="useBuiltinPlugin()">改用程序内置</button>` : "")
     : `<span class="badge off">未找到 CrossChat.dll</span><span class="small">请在下方选择 DLL 上传，或把它放到程序旁边</span>`}</div>`;
   if (!p.root) {
     html += `<div class="kv"><span class="badge na">未设置实例根目录</span><span class="small">点下方「🔍 自动寻找服务器路径」即可；也可以手动填放各实例的文件夹（如 D:\\asmdata\\Servers）</span></div>`;
@@ -1484,7 +1522,7 @@ function renderPluginStatus(p) {
       inst.map(it => `<tr>
         <td class="mono">${esc(it.name)}</td>
         <td>${it.arkapi ? '<span class="badge ok">已安装</span>' : '<span class="badge na">没有</span>'}</td>
-        <td>${it.installed ? `<span class="badge ok">已部署（${esc(kb(it.dll_size))}）</span>` : '<span class="badge na">未安装</span>'}</td>
+        <td>${it.installed ? `<span class="badge ok">已部署（${esc(kb(it.dll_size))}）</span>` : '<span class="badge na">未安装</span>'}${it.pending_hot_update ? ' <span class="badge na" title="CrossChat.dll.ArkApi 已写入，等待 AsaApi 自动替换并重载；消失即生效">热更新待生效</span>' : ''}</td>
         <td>${it.plugin_online ? '<span class="badge ok">在线</span>' : '<span class="badge na">离线</span>'}</td>
       </tr>`).join("") + `</tbody></table></div>`;
   } else if (p.root_exists) {
@@ -2311,6 +2349,45 @@ function renderMapdataDeployBox(MAPS_OBJ) {
 
 let MAP_DEPLOY_LAST_PHASE = "";
 let MAPDATA_POLL_TIMER = null;
+let ALIAS_DIRTY = false;
+
+function renderAliasSummary(a, forceContent) {
+  if (!a) return;
+  const sumEl = $("#alias-summary");
+  const pathEl = $("#alias-path");
+  const warnEl = $("#alias-warnings");
+  const ed = $("#alias-editor");
+  if (!sumEl || !pathEl || !ed) return;
+  const spE = Number(a.species_entries || 0), resE = Number(a.resource_entries || 0), mapE = Number(a.map_entries || 0);
+  sumEl.innerHTML = ((spE || resE || mapE)
+    ? `已加载 <b>${Number(a.total || 0)}</b> 个识别词（龙 ${spE} 种 / 资源 ${resE} 类 / 地图 ${mapE} 张）`
+    : `已生效 <b>${Number(a.total || 0)}</b> 条`)
+    + (a.loaded_at ? ` · 读取于 ${esc(a.loaded_at)}` : "");
+  pathEl.textContent = "文件位置：" + (a.path || "");
+  const warns = a.warnings || [];
+  warnEl.textContent = warns.length
+    ? (`以下写法未生效/有提示，请检查：\n` + warns.map(w => "· " + w).join("\n"))
+    : "";
+  if (typeof a.content === "string" && (forceContent || (!ALIAS_DIRTY && document.activeElement !== ed))) {
+    ed.value = a.content;
+    ALIAS_DIRTY = false;
+  }
+}
+
+async function loadAliases(forceContent, quiet) {
+  try {
+    const info = await api("/api/maps/aliases");
+    renderAliasSummary(info, forceContent);
+  } catch (e) {
+    if (!quiet && String(e.message || e) !== "unauthorized") toast("读取称呼对照失败：" + (e.message || e), true);
+  }
+}
+
+function aliasActionMsg(info) {
+  const warns = (info.warnings || []).length;
+  return `已加载 ${info.total || 0} 个识别词` + (warns ? `（另有 ${info.warnings_total || warns} 条提示见下方黄字）` : "");
+}
+
 function startMapdataPoll() {
   if (MAPDATA_POLL_TIMER) return;
   MAPDATA_POLL_TIMER = setInterval(() => loadMaps(), 2000);
@@ -2330,6 +2407,7 @@ function renderMapsState() {
   }
   if (!MAPS) return;
   renderMapdataDeployBox(MAPS);
+  if (MAPS.aliases) renderAliasSummary(MAPS.aliases);
   const groups = savedGroupIds("resource_map");
   if (!MAPS.available) {
     bitsNotReady(statusEl);
@@ -2620,8 +2698,23 @@ async function uploadDll() {
   }
 }
 
+async function useBuiltinPlugin() {
+  const headers = { "Content-Type": "application/json" };
+  if (password()) headers["X-Password"] = password();
+  try {
+    const resp = await fetch("/api/plugin/use_builtin", { method: "POST", headers, body: "{}" });
+    if (resp.status === 401) { showLogin(); return; }
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.ok) throw new Error(data.error || ("HTTP " + resp.status));
+    toast("已切换为使用程序内置的 CrossChat.dll");
+    if (data.state) updateStatus(data.state);
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("切换失败：" + (e.message || e), true);
+  }
+}
+
 async function deployPlugin() {
-  if (!confirm("确定把 CrossChat.dll 部署到列表里的所有服务器实例吗？\n已有同名 DLL 会被覆盖；实例里已有的插件 config.json 不会被改动。")) return;
+  if (!confirm("确定把 CrossChat.dll 部署到列表里的所有服务器实例吗？\n运行中的游戏服不用停服：会通过 AsaApi 官方 .dll.ArkApi 自动替换并在几秒内热重载插件；实例已有的 config.json 不会被改动。")) return;
   const btn = $("#plugin-deploy-btn");
   btn.disabled = true;
   try {
@@ -2639,7 +2732,7 @@ async function deployPlugin() {
     if (data.state) updateStatus(data.state);
     if (data.ok) {
       const okN = ((data.result || {}).results || []).filter(x => x.ok).length;
-      toast(`部署完成：成功 ${okN} 个实例`);
+      toast(`已下发到 ${okN} 个实例，运行中的实例约 10 秒内自动热重载（稍后点「刷新状态」确认标记消失）`);
     } else {
       toast("部署失败：" + (data.error || "请看下方结果明细"), true);
       if (!data.result) renderDeployResult(null);
@@ -3022,7 +3115,7 @@ $("#autostart-check-btn").addEventListener("click", checkAutoStartNow);
 $("#ark-update-check-btn").addEventListener("click", checkArkUpdateNow);
 $("#ark-update-test-btn").addEventListener("click", sendArkUpdateLatest);
 
-const ARK_DEFAULT_DISCORD_CID = "735188487615283232";
+const ARK_DEFAULT_DISCORD_CID = "1319488362159276064";
 function setDiscordChannelInput(val) {
   const inp = document.querySelector('[data-path="ark_update.discord_channel_id"]');
   if (inp) { inp.value = val; markDirty(); }
@@ -3114,6 +3207,49 @@ $("#maps-reload").addEventListener("click", async () => {
 $("#mapdata-deploy-box").addEventListener("click", (e) => {
   if (e.target && e.target.id === "mapdata-deploy-btn") mapdataDeployClick();
 });
+$("#alias-editor").addEventListener("input", () => { ALIAS_DIRTY = true; });
+$("#alias-save-btn").addEventListener("click", async () => {
+  try {
+    const content = $("#alias-editor").value;
+    const info = await api("/api/maps/aliases/save", { method: "POST", body: JSON.stringify({ content }) });
+    if (!info.ok) { toast("保存失败：" + (info.error || ""), true); return; }
+    ALIAS_DIRTY = false;
+    renderAliasSummary(info, true);
+    toast("称呼对照已保存并生效：" + aliasActionMsg(info), (info.warnings || []).length > 0);
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("保存失败：" + (e.message || e), true);
+  }
+});
+$("#alias-open-btn").addEventListener("click", async () => {
+  try {
+    const info = await api("/api/maps/aliases/open", { method: "POST", body: "{}" });
+    if (!info.ok) { toast("打开失败：" + (info.error || ""), true); return; }
+    toast("已用记事本打开 txt（若看不到窗口请检查服务器远程桌面任务栏）。改完按 Ctrl+S 保存即可自动生效");
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("打开失败：" + (e.message || e), true);
+  }
+});
+$("#alias-reload-btn").addEventListener("click", async () => {
+  try {
+    const info = await api("/api/maps/aliases/reload", { method: "POST", body: "{}" });
+    renderAliasSummary(info, true);
+    toast("已从 txt 重新读取：" + aliasActionMsg(info), (info.warnings || []).length > 0);
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("读取失败：" + (e.message || e), true);
+  }
+});
+$("#alias-reset-btn").addEventListener("click", async () => {
+  if (!confirm("确定恢复成出厂默认的全量词表吗？（会先把当前 nicknames.txt 备份成同目录的 重置前备份 文件）")) return;
+  try {
+    const info = await api("/api/maps/aliases/reset", { method: "POST", body: "{}" });
+    renderAliasSummary(info, true);
+    toast("已恢复默认全量词表" + (info.backup ? "（原文件已备份）" : ""));
+  } catch (e) {
+    if (String(e.message || e) !== "unauthorized") toast("操作失败：" + (e.message || e), true);
+  }
+});
+loadAliases(false, true);
+setInterval(() => { if (!document.hidden) loadAliases(false, true); }, 5000);
 $("#maps-cache").addEventListener("click", (e) => {
   const b = e.target.closest("[data-send-cache]");
   if (b) mapsSendCache(b.dataset.sendCache);

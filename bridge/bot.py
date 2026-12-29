@@ -51,7 +51,7 @@ try:
 except Exception:  # pragma: no cover - 打包或包内导入时走相对导入
     from .ark_maps import ArkMaps, DEFAULT_ALIAS_FILENAME, DEFAULT_ALIAS_TEMPLATE
 
-VERSION = "1.9.9"
+VERSION = "1.9.10"
 UPDATE_DEFAULT_REPO = "yakumoran233/CrossChat-Releases"
 UPDATE_DEFAULT_MIRRORS = ["https://gh-proxy.com/", "https://ghproxy.net/", "https://ghfast.top/"]
 
@@ -3847,9 +3847,26 @@ class PluginDeployer:
         self._cache_time = 0.0
         self._cache: Optional[Dict[str, Any]] = None
 
-    def search_dll(self) -> Optional[Path]:
+    @staticmethod
+    def _valid_dll(p: Path) -> bool:
+        try:
+            if p.is_file() and p.stat().st_size > 2048:
+                with open(p, "rb") as f:
+                    return f.read(2) == b"MZ"
+        except OSError:
+            return False
+        return False
+
+    def builtin_dll(self) -> Optional[Path]:
+        """程序内嵌的 CrossChat.dll（随 exe 在线更新同步升级，最不容易过期）。"""
+        for p in (RESOURCE_DIR / "CrossChat.dll", RESOURCE_DIR / "plugin" / "dist" / "CrossChat.dll"):
+            if self._valid_dll(p):
+                return p
+        return None
+
+    def external_dll(self) -> Optional[Path]:
+        """exe 旁边或开发目录下的外部 DLL（手动上传替换或源码开发调试用）。"""
         base = BASE_DIR
-        res = RESOURCE_DIR
         cands = [
             base / "CrossChat.dll",
             base / "plugin" / "dist" / "CrossChat.dll",
@@ -3857,35 +3874,28 @@ class PluginDeployer:
             base / "dist" / "CrossChat.dll",
             base.parent / "plugin" / "dist" / "CrossChat.dll",
             base.parent / "plugin" / "CrossChat.dll",
-            res / "CrossChat.dll",
-            res / "plugin" / "CrossChat.dll",
-            res / "plugin" / "dist" / "CrossChat.dll",
         ]
-        seen = set()
         for p in cands:
-            try:
-                key = str(p.resolve())
-            except OSError:
-                key = str(p)
-            if key in seen:
-                continue
-            seen.add(key)
-            try:
-                if p.is_file() and p.stat().st_size > 2048:
-                    with open(p, "rb") as f:
-                        if f.read(2) == b"MZ":
-                            return p
-            except OSError:
-                continue
+            if self._valid_dll(p):
+                return p
         return None
+
+    def search_dll(self) -> Optional[Path]:
+        # 默认优先用程序内置的新插件，避免在线更新 exe 后被旁边残留的旧 CrossChat.dll 挡住；
+        # 只有用户显式点过「上传 CrossChat.dll」时（plugin_deploy_use_external=True）才优先用外部文件。
+        ext = self.external_dll()
+        if self.bridge.config.get("plugin_deploy_use_external") and ext is not None:
+            return ext
+        return self.builtin_dll() or ext
 
     def search_info(self) -> Optional[Path]:
         base = BASE_DIR
         res = RESOURCE_DIR
         cands = [
+            res / "PluginInfo.json",
+            res / "plugin" / "configs" / "PluginInfo.json",
             base / "plugin" / "configs" / "PluginInfo.json",
             base.parent / "plugin" / "configs" / "PluginInfo.json",
-            res / "plugin" / "configs" / "PluginInfo.json",
             base / "PluginInfo.json",
         ]
         for p in cands:
@@ -3938,6 +3948,11 @@ class PluginDeployer:
                     dll_size = dll.stat().st_size
             except OSError:
                 pass
+            pending_hot_update = False
+            try:
+                pending_hot_update = (plugin_dir / "CrossChat.dll.ArkApi").is_file() or (plugin_dir / "CrossChat.dll.arkapi").is_file()
+            except OSError:
+                pass
             log_path = ""
             try:
                 logs_dir = d / "ShooterGame" / "Saved" / "Logs"
@@ -3955,6 +3970,7 @@ class PluginDeployer:
                 "arkapi": arkapi.is_dir(),
                 "installed": installed,
                 "dll_size": dll_size,
+                "pending_hot_update": pending_hot_update,
                 "plugin_online": d.name in online_maps,
                 "log": log_path,
             })
@@ -3975,6 +3991,7 @@ class PluginDeployer:
             "dll_found": dll is not None,
             "dll_path": str(dll or ""),
             "dll_size": dll.stat().st_size if dll else 0,
+            "dll_source": ("builtin" if (dll is not None and dll == self.builtin_dll()) else "external"),
             "root": root,
             "root_exists": bool(root and Path(root).is_dir()),
             "instances": instances,
@@ -4026,11 +4043,21 @@ class PluginDeployer:
                 "请填放各实例的文件夹（如 D:\\asmdata\\Servers），或点「自动寻找服务器路径」。"
             )
         info_src = self.search_info()
-        info_default = {
+        info_default: Dict[str, Any] = {
             "FullName": "CrossChat 跨服聊天",
             "Description": "跨地图公屏聊天互通，并可通过 crosschat-bot 与 QQ 群双向转发",
             "Version": 1, "MinApiVersion": 1.18, "Dependencies": [],
         }
+        if info_src is not None:
+            try:
+                loaded_info = json.loads(info_src.read_text(encoding="utf-8-sig"))
+                if isinstance(loaded_info, dict) and "FullName" in loaded_info:
+                    info_default.update(loaded_info)
+            except Exception:  # noqa: BLE001
+                pass
+        # 允许 AsaApi 官方热重载卸载插件（默认即为 False，显式写入防止旧配置禁卸载）
+        info_default["PreventUnloading"] = False
+        dll_data = dll.read_bytes()
         hub = self.bridge.config["hub"]
         results: List[Dict[str, Any]] = []
         for inst in instances:
@@ -4041,13 +4068,33 @@ class PluginDeployer:
                     continue
                 plugin_dir = Path(inst["path"]) / "ShooterGame" / "Binaries" / "Win64" / "ArkApi" / "Plugins" / "CrossChat"
                 plugin_dir.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(dll, plugin_dir / "CrossChat.dll")
-                shutil.copy2(dll, plugin_dir / "CrossChat.dll.arkapi")
-                if info_src is not None:
-                    shutil.copy2(info_src, plugin_dir / "PluginInfo.json")
-                else:
-                    (plugin_dir / "PluginInfo.json").write_text(
-                        json.dumps(info_default, ensure_ascii=False, indent=2), encoding="utf-8")
+
+                def _atomic_put(target: Path, data: bytes) -> None:
+                    tmp = target.with_name(target.name + ".cc_tmp")
+                    try:
+                        tmp.write_bytes(data)
+                        os.replace(tmp, target)
+                    finally:
+                        if tmp.exists():
+                            try:
+                                tmp.unlink()
+                            except OSError:
+                                pass
+
+                # 1) 先尝试直接原子替换 CrossChat.dll（实例未运行或未被锁定时立即生效）
+                direct_ok = True
+                try:
+                    _atomic_put(plugin_dir / "CrossChat.dll", dll_data)
+                except OSError:
+                    direct_ok = False
+
+                # 2) 再写入 AsaApi 官方热更新入口 CrossChat.dll.ArkApi：
+                #    AsaApi 每 5 秒扫描一次，运行中的已加载插件会自动 Unload → 替换 DLL → Load（无需重启游戏服）；
+                #    若实例尚未运行/重启，启动加载插件时也会优先把 .dll.ArkApi 覆盖进 CrossChat.dll 并删除它。
+                #    即使 direct_ok 也保留它，确保「运行中但文件改名替换成功」的情况也会触发热重载。
+                _atomic_put(plugin_dir / "CrossChat.dll.ArkApi", dll_data)
+                (plugin_dir / "PluginInfo.json").write_text(
+                    json.dumps(info_default, ensure_ascii=False, indent=2), encoding="utf-8")
                 cfg_file = plugin_dir / "config.json"
                 if not cfg_file.exists():
                     plugin_cfg = {
@@ -4060,7 +4107,12 @@ class PluginDeployer:
                         "ForwardModes": [0],
                     }
                     cfg_file.write_text(json.dumps(plugin_cfg, ensure_ascii=False, indent=2), encoding="utf-8")
-                results.append({"name": name, "ok": True, "message": f"已安装到 {plugin_dir}",
+                msg = (
+                    "已部署新插件；运行中的实例将由 AsaApi 在几秒内自动热重载生效（无需重启游戏服）"
+                    if direct_ok else
+                    "DLL 被运行中的实例占用，已写入官方热更新包，AsaApi 将在几秒内自动替换并重载（无需停服）"
+                ) + "；稍后点「刷新状态」，「热更新待生效」消失即表示已生效（未消失可在服务器空闲时重启一次该实例）"
+                results.append({"name": name, "ok": True, "message": msg, "direct_ok": direct_ok,
                                 "log": inst.get("log") or ""})
             except Exception as exc:  # noqa: BLE001
                 log.exception("部署插件到实例失败: %s", name)
@@ -11170,6 +11222,7 @@ class Bridge:
         app.router.add_post("/api/plugin/deploy", self._handle_plugin_deploy)
         app.router.add_post("/api/plugin/discover", self._handle_plugin_discover)
         app.router.add_post("/api/plugin/upload", self._handle_plugin_upload)
+        app.router.add_post("/api/plugin/use_builtin", self._handle_plugin_use_builtin)
         app.router.add_post("/api/plugin/refresh", self._handle_plugin_refresh)
         app.router.add_get("/api/update/info", self._handle_update_info)
         app.router.add_post("/api/update/check", self._handle_update_info)
@@ -11799,9 +11852,25 @@ class Bridge:
             os.replace(tmp, target)
         except OSError as exc:
             return web.json_response({"ok": False, "error": f"保存 DLL 失败：{exc}"}, status=500)
+        self.config["plugin_deploy_use_external"] = True
+        try:
+            save_config(self.config_path, self.config)
+        except Exception:  # noqa: BLE001
+            log.exception("保存 plugin_deploy_use_external 失败")
         self.plugin_deployer._cache = None
-        self.log_event("plugin", f"已上传 CrossChat.dll（{len(raw)} 字节）到 {target.name}，可以点「一键部署到各服务器实例」了")
+        self.log_event("plugin", f"已上传 CrossChat.dll（{len(raw)} 字节）到 {target.name}，将优先使用上传的 DLL")
         return web.json_response({"ok": True, "path": str(target), "size": len(raw), "state": self.build_state()})
+
+    async def _handle_plugin_use_builtin(self, request: web.Request) -> web.StreamResponse:
+        if not self._authorized(request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        self.config["plugin_deploy_use_external"] = False
+        try:
+            save_config(self.config_path, self.config)
+        except Exception as exc:  # noqa: BLE001
+            return web.json_response({"ok": False, "error": f"保存配置失败：{exc}"}, status=500)
+        self.plugin_deployer._cache = None
+        return web.json_response({"ok": True, "state": self.build_state(), "plugin": self.plugin_deployer.status(force=True)})
 
     async def _handle_plugin_refresh(self, request: web.Request) -> web.StreamResponse:
         if not self._authorized(request):

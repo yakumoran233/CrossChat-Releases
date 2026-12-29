@@ -4562,6 +4562,68 @@ def test_server_players_query_unit() -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_plugin_hot_deploy_unit() -> None:
+    """插件部署：默认优先程序内置 DLL 不被旁边旧 DLL 挡住；运行中 CrossChat.dll 被锁定时自动写 .dll.ArkApi 热更新包并报成功。"""
+    tmp = Path(tempfile.mkdtemp(prefix="crosschat_hotdep_"))
+    orig_res, orig_base, orig_replace = botmod.RESOURCE_DIR, botmod.BASE_DIR, botmod.os.replace
+    try:
+        cfg = botmod.normalize_config({"ark_update": {"enabled": False}})
+        bridge = botmod.Bridge(tmp / "config.json", cfg)
+        bridge.config["hub"]["token"] = "t"
+        res_dir = tmp / "meipass"
+        res_dir.mkdir()
+        base_dir = tmp / "app"
+        base_dir.mkdir()
+        builtin_bytes = b"MZ" + b"B" * 9000
+        stale_bytes = b"MZ" + b"O" * 5000
+        (res_dir / "CrossChat.dll").write_bytes(builtin_bytes)
+        (base_dir / "CrossChat.dll").write_bytes(stale_bytes)
+        botmod.RESOURCE_DIR, botmod.BASE_DIR = res_dir, base_dir
+
+        dep = botmod.PluginDeployer(bridge)
+        assert dep.search_dll() == (res_dir / "CrossChat.dll"), dep.search_dll()
+        assert dep.status(force=True)["dll_source"] == "builtin"
+
+        bridge.config["plugin_deploy_use_external"] = True
+        dep._cache = None
+        assert dep.search_dll() == (base_dir / "CrossChat.dll")
+        bridge.config["plugin_deploy_use_external"] = False
+        dep._cache = None
+
+        win64 = tmp / "Servers" / "Server2" / "ShooterGame" / "Binaries" / "Win64"
+        pdir = win64 / "ArkApi" / "Plugins" / "CrossChat"
+        pdir.mkdir(parents=True)
+        (pdir / "CrossChat.dll").write_bytes(stale_bytes)
+        (pdir / "config.json").write_text('{"MapName": "龙国"}', encoding="utf-8")
+
+        def locked_replace(src, dst):
+            if Path(dst).name == "CrossChat.dll":
+                raise PermissionError(32, "另一个程序正在使用此文件")
+            return orig_replace(src, dst)
+        botmod.os.replace = locked_replace
+
+        res = dep.deploy(root_override=str(tmp / "Servers"))
+        assert res["ok"] is True, res
+        r0 = res["results"][0]
+        assert r0["ok"] is True and r0.get("direct_ok") is False, r0
+        assert (pdir / "CrossChat.dll").read_bytes() == stale_bytes
+        assert (pdir / "CrossChat.dll.ArkApi").read_bytes() == builtin_bytes
+        pinfo = json.loads((pdir / "PluginInfo.json").read_text(encoding="utf-8"))
+        assert pinfo["PreventUnloading"] is False and "FullName" in pinfo
+        assert json.loads((pdir / "config.json").read_text(encoding="utf-8"))["MapName"] == "龙国"
+        assert dep.scan_instances(str(tmp / "Servers"))[0]["pending_hot_update"] is True
+
+        # 模拟 AsaApi 热重载应用 .dll.ArkApi：覆盖 dll 并删除 .ArkApi
+        (pdir / "CrossChat.dll").write_bytes((pdir / "CrossChat.dll.ArkApi").read_bytes())
+        (pdir / "CrossChat.dll.ArkApi").unlink()
+        inst_after = dep.scan_instances(str(tmp / "Servers"))[0]
+        assert inst_after["pending_hot_update"] is False and inst_after["dll_size"] == len(builtin_bytes)
+        print("[ok] 插件部署修复单测（内置优先 / DLL 占用自动转 .dll.ArkApi 热更新 / 标记状态）通过")
+    finally:
+        botmod.RESOURCE_DIR, botmod.BASE_DIR, botmod.os.replace = orig_res, orig_base, orig_replace
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def test_player_card_real_id_unit() -> None:
     """「我的信息」角色ID修复：绑定即保存 PlayerDataID；插件后台批量上报覆盖旧 289 并落盘；查询直接读缓存秒回不请求插件。"""
     tmp = Path(tempfile.mkdtemp(prefix="crosschat_pid_"))
@@ -4909,6 +4971,7 @@ if __name__ == "__main__":
     test_custom_nicknames_unit()
 
     test_player_card_real_id_unit()
+    test_plugin_hot_deploy_unit()
     test_player_death_tribe_unit()
     test_server_players_query_unit()
     test_updater_and_mapdata_unit()
