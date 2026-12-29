@@ -7708,11 +7708,9 @@ class ArkUpdateWatcher:
         zh_mode = str(lang or "en").strip().lower() != "en"
         changes = ArkUpdateWatcher._merge_changes(changes)
         lines = ["【方舟：生存飞升 · 更新公告】检测到新版本"]
-        used_arkbaike = False
         for r in changes:
             src = str(r.get("source") or "")
             if src == "arkbaike":
-                used_arkbaike = True
                 title = (r.get("title_zh") if zh_mode else r.get("title_en")) or r.get("title_en") or r.get("version") or "?"
                 if zh_mode:
                     title = ArkUpdateWatcher.localize_patch_names(title)
@@ -7730,8 +7728,6 @@ class ArkUpdateWatcher:
                 else:
                     for b in bl[:6]:
                         lines.append("  · " + ArkUpdateWatcher._clean_patch_line(b)[:150])
-                if r.get("observed_server_build"):
-                    lines.append(("  官服实际构建：" if zh_mode else "  Official server build: ") + str(r["observed_server_build"]))
                 continue
             blk: List[str] = []
             if src == "discord":
@@ -7757,8 +7753,6 @@ class ArkUpdateWatcher:
                 bl = ArkUpdateWatcher._compact_bullets(r.get("bullets") or [], limit=4) if zh_mode else (r.get("bullets") or [])[:4]
                 for b in bl:
                     blk.append("  · " + str(b)[:130])
-                if r.get("observed_server_build"):
-                    blk.append("  官服实际构建：" + str(r["observed_server_build"]))
             elif src == "steamcmd-build":
                 blk.append("◆ SteamCMD 服务器端构建号：" + str(r.get("buildid") or "?"))
             else:
@@ -7766,9 +7760,6 @@ class ArkUpdateWatcher:
             if zh_mode:
                 blk = translate_ark_text("\n".join(blk)).split("\n")
             lines.extend(blk)
-        if used_arkbaike:
-            lines.append("完整补丁列表：https://arkbaike.com/patches")
-        lines.append("（更新服务器前请提前通知玩家并备份存档）")
         text = "\n".join(lines)
         return text[:3800]
 

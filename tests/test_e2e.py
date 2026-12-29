@@ -1808,7 +1808,7 @@ def test_ark_update_unit() -> None:
         assert "dinoindex" not in merged_demo and "v104.5" not in merged_demo, merged_demo
         assert "羽落药水、春步药水" in merged_demo and merged_demo.count("羽落药水") == 1, merged_demo
         assert "龙国" in merged_demo and "Dragontopia" not in merged_demo, merged_demo
-        assert "官服实际构建：v104.13" in merged_demo, merged_demo
+        assert "官服实际构建" not in merged_demo and "arkbaike.com" not in merged_demo and "更新服务器前请" not in merged_demo, merged_demo
 
         # 手动「更新公告」/测试推送：混入 dinoindex 与 forum 后只发 1 条 MOD + 1 条本体（2 个标题），不重复、无 v104.5 论坛帖
         n_before2 = len(pushed)
@@ -1821,6 +1821,7 @@ def test_ark_update_unit() -> None:
         sm = pushed[-1][1]
         assert sm.count("◆") == 2 and "冬季仙境 Mod 更新 - v66" in sm and "v104.12 - 服务器端小版本" in sm, sm
         assert "dinoindex" not in sm and "v104.5" not in sm and "羽落药水、春步药水、水呼吸药水、变形药水、遮蔽迷雾药水" in sm, sm
+        assert "官服实际构建" not in sm and "arkbaike.com" not in sm and "更新服务器前请" not in sm, sm
 
         # 纯论坛帖变化只推进基线、不发群
         f_base_q = [forum("v104.5")]
