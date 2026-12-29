@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <fstream>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -71,7 +72,9 @@ namespace CrossChat
 	std::mutex g_in_mutex;
 	std::vector<IncomingChat> g_incoming;
 	std::vector<std::string> g_profile_reqs;
-	std::atomic<bool> g_profile_sync_all{false};
+	std::atomic<bool> g_profile_full_sync{false};
+	// 仅游戏线程访问：本趟在线且已成功上报过档案的 EOS 集合；掉线或重连中转后会自动清理/重置
+	std::set<std::string> g_reported_eos;
 
 	inline std::string ToUtf8(const FString& s)
 	{
@@ -288,7 +291,7 @@ namespace CrossChat
 		else if (type == "sync_profiles")
 		{
 			// bot 在插件连上时下发一次：通知游戏线程尽快全量同步一次在线玩家档案
-			g_profile_sync_all = true;
+			g_profile_full_sync = true;
 		}
 	}
 
@@ -358,7 +361,7 @@ namespace CrossChat
 				hello["token"] = g_cfg.token;
 				SendLine(DumpJson(hello));
 				// 连上中转后由游戏线程主动同步一次全部在线玩家档案（用于覆盖旧版存下的错误角色ID）
-				g_profile_sync_all = true;
+				g_profile_full_sync = true;
 				Log::GetLog()->info("CrossChat: 已连接中转 {}:{} (地图: {})", g_cfg.hub_host, g_cfg.hub_port, g_cfg.map_name);
 			}
 
@@ -465,8 +468,9 @@ namespace CrossChat
 		}
 	}
 
-	// 在游戏线程批量采集当前地图全部在线玩家档案并一次性推送给 bot（后台自动修正角色ID等字段）
-	void PushAllProfiles()
+	// 在游戏线程为「本趟尚未上报过的在线玩家」批量推送一次档案（含真实 PlayerDataID）：
+	// 连上中转/收到 sync_profiles 时全量报到一次；之后仅新上线（或掉线后重进）的玩家报到一次，不做周期性全量重发。
+	void ReportUnreportedProfiles()
 	{
 		try
 		{
@@ -475,7 +479,13 @@ namespace CrossChat
 			UWorld* world = AsaApi::GetApiUtils().GetWorld();
 			if (world == nullptr)
 				return;
-			nlohmann::json arr = nlohmann::json::array();
+
+			const bool force_all = g_profile_full_sync.exchange(false);
+			if (force_all)
+				g_reported_eos.clear();
+
+			std::vector<std::pair<std::string, AShooterPlayerController*>> online_list;
+			std::set<std::string> online_eos;
 			for (TWeakObjectPtr<APlayerController> pc_weak : world->PlayerControllerListField())
 			{
 				APlayerController* pc = pc_weak.Get();
@@ -485,13 +495,33 @@ namespace CrossChat
 				const std::string eos_id = ToUtf8(AsaApi::IApiUtils::GetEOSIDFromController(target));
 				if (eos_id.empty())
 					continue;
+				online_list.emplace_back(eos_id, target);
+				online_eos.insert(eos_id);
+			}
+
+			// 已下线的玩家从已报到集合移除，之后重新上线时可再报到一次
+			for (auto it = g_reported_eos.begin(); it != g_reported_eos.end();)
+			{
+				if (online_eos.find(*it) == online_eos.end())
+					it = g_reported_eos.erase(it);
+				else
+					++it;
+			}
+
+			nlohmann::json arr = nlohmann::json::array();
+			std::vector<std::string> sent_eos;
+			for (const auto& entry : online_list)
+			{
+				if (g_reported_eos.find(entry.first) != g_reported_eos.end())
+					continue;
 				nlohmann::json pj;
 				pj["map"] = g_cfg.map_name;
 				pj["port"] = g_cfg.server_port;
-				pj["player"] = ToUtf8(AsaApi::IApiUtils::GetCharacterName(target));
-				pj["eos"] = eos_id;
-				FillProfileJson(target, pj);
+				pj["player"] = ToUtf8(AsaApi::IApiUtils::GetCharacterName(entry.second));
+				pj["eos"] = entry.first;
+				FillProfileJson(entry.second, pj);
 				arr.push_back(std::move(pj));
+				sent_eos.push_back(entry.first);
 				if (arr.size() >= 500)
 					break;
 			}
@@ -502,25 +532,24 @@ namespace CrossChat
 				batch_msg["map"] = g_cfg.map_name;
 				batch_msg["port"] = g_cfg.server_port;
 				batch_msg["players"] = std::move(arr);
-				SendLine(DumpJson(batch_msg));
+				// 只有发送成功才记入已报到集合，失败则下一轮自动重试
+				if (SendLine(DumpJson(batch_msg)))
+				{
+					for (const auto& e : sent_eos)
+						g_reported_eos.insert(e);
+				}
 			}
 		}
 		catch (const std::exception& e)
 		{
-			Log::GetLog()->warn("CrossChat: 批量同步角色档案失败: {}", e.what());
+			Log::GetLog()->warn("CrossChat: 同步角色档案失败: {}", e.what());
 		}
 	}
 
 	void OnTimerPump()
 	{
-		// 后台主动同步：连上中转时同步一次 + 每 60 秒同步一次（必须在 batch.empty() return 之前）
-		static auto last_auto_sync = std::chrono::steady_clock::now() - std::chrono::seconds(60);
-		const auto now_tp = std::chrono::steady_clock::now();
-		if (g_profile_sync_all.exchange(false) || (now_tp - last_auto_sync) >= std::chrono::seconds(60))
-		{
-			last_auto_sync = now_tp;
-			PushAllProfiles();
-		}
+		// 上线报到一次（必须在 batch.empty() return 之前）：无新人时仅做一次内存集合判断，不发任何网络包
+		ReportUnreportedProfiles();
 
 		// 先处理 bot 发来的单角色档案查询（必须在 batch.empty() return 之前）
 		std::vector<std::string> reqs;
