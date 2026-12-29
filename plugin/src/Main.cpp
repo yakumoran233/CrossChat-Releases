@@ -39,7 +39,7 @@ namespace CrossChat
 {
 	constexpr const char* kHookName = "AShooterPlayerController.ServerSendChatMessage_Implementation(FString&,EChatSendMode::Type,int)";
 	constexpr const char* kTimerId = "CrossChatPump";
-	constexpr const char* kPluginVersion = "1.2.1";
+	constexpr const char* kPluginVersion = "1.2.2";
 
 	struct Config
 	{
@@ -71,6 +71,7 @@ namespace CrossChat
 	std::mutex g_in_mutex;
 	std::vector<IncomingChat> g_incoming;
 	std::vector<std::string> g_profile_reqs;
+	std::atomic<bool> g_profile_sync_all{false};
 
 	inline std::string ToUtf8(const FString& s)
 	{
@@ -276,13 +277,18 @@ namespace CrossChat
 		}
 		else if (type == "query_profile")
 		{
-			// 由 bot 在生成「我的信息」时请求：把 eos 放入队列，交给游戏线程 OnTimerPump 安全读取后回传
+			// 兼容保留：按指定 EOS 查询单个角色档案，交给游戏线程 OnTimerPump 安全读取后回传
 			const std::string eos_id = j.value("eos", std::string(""));
 			if (eos_id.empty())
 				return;
 			std::lock_guard<std::mutex> lock(g_in_mutex);
 			if (g_profile_reqs.size() < 200)
 				g_profile_reqs.push_back(eos_id);
+		}
+		else if (type == "sync_profiles")
+		{
+			// bot 在插件连上时下发一次：通知游戏线程尽快全量同步一次在线玩家档案
+			g_profile_sync_all = true;
 		}
 	}
 
@@ -351,6 +357,8 @@ namespace CrossChat
 				hello["port"] = g_cfg.server_port;
 				hello["token"] = g_cfg.token;
 				SendLine(DumpJson(hello));
+				// 连上中转后由游戏线程主动同步一次全部在线玩家档案（用于覆盖旧版存下的错误角色ID）
+				g_profile_sync_all = true;
 				Log::GetLog()->info("CrossChat: 已连接中转 {}:{} (地图: {})", g_cfg.hub_host, g_cfg.hub_port, g_cfg.map_name);
 			}
 
@@ -457,9 +465,64 @@ namespace CrossChat
 		}
 	}
 
+	// 在游戏线程批量采集当前地图全部在线玩家档案并一次性推送给 bot（后台自动修正角色ID等字段）
+	void PushAllProfiles()
+	{
+		try
+		{
+			if (!g_connected)
+				return;
+			UWorld* world = AsaApi::GetApiUtils().GetWorld();
+			if (world == nullptr)
+				return;
+			nlohmann::json arr = nlohmann::json::array();
+			for (TWeakObjectPtr<APlayerController> pc_weak : world->PlayerControllerListField())
+			{
+				APlayerController* pc = pc_weak.Get();
+				if (pc == nullptr)
+					continue;
+				auto* target = static_cast<AShooterPlayerController*>(pc);
+				const std::string eos_id = ToUtf8(AsaApi::IApiUtils::GetEOSIDFromController(target));
+				if (eos_id.empty())
+					continue;
+				nlohmann::json pj;
+				pj["map"] = g_cfg.map_name;
+				pj["port"] = g_cfg.server_port;
+				pj["player"] = ToUtf8(AsaApi::IApiUtils::GetCharacterName(target));
+				pj["eos"] = eos_id;
+				FillProfileJson(target, pj);
+				arr.push_back(std::move(pj));
+				if (arr.size() >= 500)
+					break;
+			}
+			if (!arr.empty())
+			{
+				nlohmann::json batch_msg;
+				batch_msg["type"] = "profiles";
+				batch_msg["map"] = g_cfg.map_name;
+				batch_msg["port"] = g_cfg.server_port;
+				batch_msg["players"] = std::move(arr);
+				SendLine(DumpJson(batch_msg));
+			}
+		}
+		catch (const std::exception& e)
+		{
+			Log::GetLog()->warn("CrossChat: 批量同步角色档案失败: {}", e.what());
+		}
+	}
+
 	void OnTimerPump()
 	{
-		// 先处理 bot 发来的实时档案查询（必须在 batch.empty() return 之前）
+		// 后台主动同步：连上中转时同步一次 + 每 60 秒同步一次（必须在 batch.empty() return 之前）
+		static auto last_auto_sync = std::chrono::steady_clock::now() - std::chrono::seconds(60);
+		const auto now_tp = std::chrono::steady_clock::now();
+		if (g_profile_sync_all.exchange(false) || (now_tp - last_auto_sync) >= std::chrono::seconds(60))
+		{
+			last_auto_sync = now_tp;
+			PushAllProfiles();
+		}
+
+		// 先处理 bot 发来的单角色档案查询（必须在 batch.empty() return 之前）
 		std::vector<std::string> reqs;
 		{
 			std::lock_guard<std::mutex> lock(g_in_mutex);
