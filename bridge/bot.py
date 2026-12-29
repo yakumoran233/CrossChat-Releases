@@ -47,11 +47,11 @@ import aiohttp
 from aiohttp import web
 
 try:
-    from ark_maps import ArkMaps
+    from ark_maps import ArkMaps, DEFAULT_ALIAS_FILENAME, DEFAULT_ALIAS_TEMPLATE
 except Exception:  # pragma: no cover - 打包或包内导入时走相对导入
-    from .ark_maps import ArkMaps
+    from .ark_maps import ArkMaps, DEFAULT_ALIAS_FILENAME, DEFAULT_ALIAS_TEMPLATE
 
-VERSION = "1.9.3"
+VERSION = "1.9.9"
 UPDATE_DEFAULT_REPO = "yakumoran233/CrossChat-Releases"
 UPDATE_DEFAULT_MIRRORS = ["https://gh-proxy.com/", "https://ghproxy.net/", "https://ghfast.top/"]
 
@@ -176,6 +176,8 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "join_leave": True,
         "tame": True,
         "player_death": True,
+        # 玩家被击杀通知显示部落名（如「摸鱼联盟部落的 Avocado」）；默认关闭保持原格式
+        "player_death_show_tribe": False,
         "dino_killed": True,
         # 同部落玩家（自己人）击杀己方恐龙（“自己人杀自己龙”）：默认关闭不播报；
         # 自己骑着龙杀自己龙（击杀者是龙）本来就不会产生事件。设为 True 才播报同部落互杀。
@@ -210,6 +212,10 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "dinosaur_language": "zh",
         # 资源分布 / 刷龙密度图（/分布、/刷龙、/地图）：只在「资源分布」里填写的群号生效
         "resource_map": True,
+        # 服务器人数查询：@机器人 发送「人数 / 在线人数 / 服务器人数」等关键词，回复总人数与各有人地图的人数
+        "server_players": True,
+        # 限制仅群主（owner）或群管理员（admin）可查询（OneBot sender.role 判定）
+        "server_players_admin_only": False,
     },
     # 资源分布 / 刷龙密度图：允许使用与接收推送的 QQ 群（单独设置，逗号分隔；留空 = 功能不生效）
     "resource_map": {
@@ -285,10 +291,11 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "ark_update": {
         "enabled": False,           # 是否订阅（面板「功能开关」里勾选）
         "interval_sec": 120,        # 检测间隔秒数（30~86400）
+        "use_arkbaike": True,       # 免费公开源：arkbaike 镜像官方 Discord #patch-notes（含冬季仙境等官方 MOD 更新，自带中文译文）
         "use_dinoindex": True,      # 免费公开源：dinoindex 补丁追踪（聚合论坛+官方 Discord 镜像）
-        "use_forum": True,          # 免费公开源：官方论坛 Server 补丁帖（只随大版本更新）
+        "use_forum": False,         # 官方论坛 Server 大帖只随大版本更新且无小版本明细，默认不再抓取/推送
         "discord_token": "",        # 可选：Discord Bot Token（最快源，只保存在本机 config.json）
-        "discord_channel_id": "735188487615283232",  # 默认官方 ARK 补丁频道（ASA PC版本）；也可用自动识别换成自己 Follow 的接收频道
+        "discord_channel_id": "1319488362159276064",  # 默认 ASA 官方 Discord #patch-notes 频道；也可用自动识别换成自己 Follow 的接收频道
         "steamcmd_path": "",        # 可选：本机 steamcmd.exe 路径（查 ASA 服务端 buildid，常比公告更早）
         "notify_group": True,       # 检测到更新时发 QQ 群
         "lang": "zh",               # 更新公告语言：zh=中文翻译（默认，用内置 ARK 中英对照词库），en=原文
@@ -473,6 +480,7 @@ def normalize_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
         30, min(86400, to_int(merged["features"].get("server_started_max_age_sec"), 900))
     )
     merged["features"]["dino_killed_by_tribe"] = bool(merged["features"].get("dino_killed_by_tribe", False))
+    merged["features"]["player_death_show_tribe"] = bool(merged["features"].get("player_death_show_tribe", False))
     merged["features"]["tame_show_tribe"] = bool(merged["features"].get("tame_show_tribe", False))
     merged["features"]["tame_tribe_dedupe"] = bool(merged["features"].get("tame_tribe_dedupe", False))
     merged["features"]["tame_tribe_dedupe_minutes"] = max(
@@ -486,6 +494,8 @@ def normalize_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
         0, min(1440, to_int(merged["features"].get("tame_batch_max_minutes"), 10))
     )
     merged["features"]["resource_map"] = bool(merged["features"].get("resource_map", True))
+    merged["features"]["server_players"] = bool(merged["features"].get("server_players", True))
+    merged["features"]["server_players_admin_only"] = bool(merged["features"].get("server_players_admin_only", False))
     for _k in ("my_info_show_tribe_id", "my_info_show_steam_id", "my_info_show_bind_method",
                "my_info_show_bind_time", "my_info_show_location"):
         merged["features"][_k] = bool(merged["features"].get(_k, False))
@@ -665,10 +675,15 @@ def normalize_config(cfg: Dict[str, Any]) -> Dict[str, Any]:
         merged["ark_update"] = au
     au["enabled"] = bool(au.get("enabled", False))
     au["interval_sec"] = max(30, min(86400, to_int(au.get("interval_sec"), 120)))
+    au["use_arkbaike"] = bool(au.get("use_arkbaike", True))
     au["use_dinoindex"] = bool(au.get("use_dinoindex", True))
-    au["use_forum"] = bool(au.get("use_forum", True))
+    au["use_forum"] = bool(au.get("use_forum", False))
     au["discord_token"] = str(au.get("discord_token") or "").strip()
-    au["discord_channel_id"] = str(au.get("discord_channel_id") or DEFAULT_CONFIG["ark_update"]["discord_channel_id"]).strip()
+    cid = str(au.get("discord_channel_id") or "").strip()
+    # 旧默认 735188487615283232 是 2020 年 ASE（方舟1代）#patch-notes 频道 ID，自动迁移为 ASA 官方 #patch-notes
+    if cid in ("", "735188487615283232"):
+        cid = DEFAULT_CONFIG["ark_update"]["discord_channel_id"]
+    au["discord_channel_id"] = cid
     au["steamcmd_path"] = str(au.get("steamcmd_path") or "").strip()
     au["notify_group"] = bool(au.get("notify_group", True))
     au["lang"] = "en" if str(au.get("lang") or "").strip().lower() in ("en", "en-us", "original", "orig", "原文", "英文") else "zh"
@@ -845,9 +860,19 @@ class DinosaurNames:
     # 幼年个体：日志写 Juvenile Xxx / Baby Xxx，显示时去掉，按物种名翻译
     GROWTH_PREFIXES = ("juvenile ", "baby ")
 
+    # BOSS 难度档（ark.run 对照：gamma=简单 beta=中等 alpha=困难）
+    BOSS_TIERS = {
+        "gamma": ("Gamma", "简单"),
+        "beta": ("Beta", "中等"),
+        "alpha": ("Alpha", "困难"),
+    }
+    BOSS_SUFFIX_RE = re.compile(r"^(?P<base>.+?)\s*\(\s*(?P<tier>gamma|beta|alpha)\s*\)$", re.I)
+
     def __init__(self, path: Path = DINOSAUR_NAMES_FILE):
         self.by_en: Dict[str, str] = {}       # 英文名(小写) -> 中文名
         self.canonical: Dict[str, str] = {}   # 英文名(小写) -> 规范英文名
+        self.boss_cn: Dict[str, str] = {}     # BOSS 基础英文名(小写) -> 中文名
+        self.boss_en: Dict[str, str] = {}     # BOSS 基础英文名(小写) -> 规范英文名
         try:
             raw = json.loads(path.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError) as exc:
@@ -866,6 +891,18 @@ class DinosaurNames:
                     continue
                 self.by_en.setdefault(en_s.lower(), zh_s)
                 self.canonical.setdefault(en_s.lower(), en_s)
+        # bosses: ark.run BOSS 首领图鉴 21 个首领对照（覆盖同英文名基础词条，并以 BOSS 中文名为准）
+        boss_table = raw.get("bosses")
+        if isinstance(boss_table, dict):
+            for en, zh in boss_table.items():
+                en_s, zh_s = str(en).strip(), str(zh).strip()
+                if not en_s or not zh_s:
+                    continue
+                low = en_s.lower()
+                self.boss_cn[low] = zh_s
+                self.boss_en[low] = en_s
+                self.by_en[low] = zh_s
+                self.canonical[low] = en_s
 
     def __len__(self) -> int:
         return len(self.by_en)
@@ -878,6 +915,22 @@ class DinosaurNames:
         low = key.lower()
         if low in self.by_en:
             return self.canonical[low], self.by_en[low]
+
+        # BOSS 难度写法：日志里多为 Megapithecus (Alpha)，也有 Alpha Megapithecus
+        m_boss = self.BOSS_SUFFIX_RE.match(key)
+        if m_boss:
+            b_low = m_boss.group("base").strip().lower()
+            tier_en, tier_zh = self.BOSS_TIERS[m_boss.group("tier").lower()]
+            if b_low in self.boss_cn:
+                b_en = self.boss_en[b_low]
+                return f"{b_en} ({tier_en})", f"{self.boss_cn[b_low]}({tier_zh})"
+        for t_low, (t_en, t_zh) in self.BOSS_TIERS.items():
+            prefix = t_low + " "
+            if low.startswith(prefix):
+                b_low = key[len(prefix):].strip().lower()
+                if b_low in self.boss_cn:
+                    b_en = self.boss_en[b_low]
+                    return f"{t_en} {b_en}", f"{self.boss_cn[b_low]}({t_zh})"
 
         for prefix in self.GROWTH_PREFIXES:
             if low.startswith(prefix):
@@ -2376,6 +2429,33 @@ async def _rcon_read_packet(reader: asyncio.StreamReader, timeout: float) -> Tup
     pkt_id, pkt_type = struct.unpack("<ii", payload[:8])
     body = payload[8:-2].decode("utf-8", "replace")
     return pkt_id, pkt_type, body
+
+
+# 群指令「@机器人 人数」等查询在线人数的关键词（统一小写后精确匹配，避免误伤日常聊天与其它指令）
+SERVER_PLAYERS_KEYWORDS = frozenset({
+    "服务器人数", "人数", "查询人数", "在线人数", "服务器数量",
+    "服务器在线人数", "在线人数查询", "人数查询", "查人数", "查在线", "查在线人数",
+    "全服人数", "全服在线", "全服在线人数", "总人数", "服务器总人数",
+    "当前人数", "现在人数", "当前在线", "当前在线人数", "现在在线", "现在在线人数",
+    "多少人在线", "多少人", "在线人口", "人口", "在线玩家", "在线玩家数",
+    "玩家数量", "玩家数", "服务器在线", "在线多少人", "还有多少人",
+})
+
+
+def parse_listplayers_count(text: str) -> int:
+    """解析 RCON ListPlayers 回包人数：优先数 `0. 名字...` 编号行，兼容 `N players` 摘要与空回包。"""
+    lines = [ln.strip() for ln in str(text or "").splitlines() if ln.strip()]
+    if not lines:
+        return 0
+    numbered = [ln for ln in lines if re.match(r"^\d+\s*[.、:)]\s*\S+", ln)]
+    if numbered:
+        return len(numbered)
+    m = re.search(r"\b(\d+)\s+players?\b", "\n".join(lines), re.I)
+    if m:
+        return int(m.group(1))
+    if any("no players" in ln.lower() for ln in lines):
+        return 0
+    return len(lines)
 
 
 async def rcon_command(host: str, port: int, password: str, command: str, timeout: float = 4.0) -> str:
@@ -6754,6 +6834,9 @@ class SnowLumaManager:
 #  ARK 官方更新公告监测（移植自 ark_patch_watch）
 # ---------------------------------------------------------------------------
 ARK_UPDATE_DINOINDEX_URL = "https://www.dinoindex.com/patch"
+ARK_UPDATE_ARKBAIKE_URL = "https://arkbaike.com/data/patch-notes-latest.json"
+ARK_UPDATE_ARKBAIKE_FULL_URL = "https://arkbaike.com/data/patch-notes.json"
+LEGACY_ASE_DISCORD_CHANNEL_ID = "735188487615283232"
 ARK_UPDATE_FORUM_URL = ("https://survivetheark.com/index.php?/forums/topic/"
                         "773786-asa-server-patch-notes-server-v10119-updated-12122026/")
 ARK_UPDATE_STEAM_APP_SERVER = "2430930"
@@ -6922,15 +7005,19 @@ class ArkUpdateWatcher:
         if isinstance(override, dict):
             base.update(override)
         base["enabled"] = bool(base.get("enabled"))
+        base["use_arkbaike"] = bool(base.get("use_arkbaike", True))
         base["use_dinoindex"] = bool(base.get("use_dinoindex", True))
-        base["use_forum"] = bool(base.get("use_forum", True))
+        base["use_forum"] = bool(base.get("use_forum", False))
         base["notify_group"] = bool(base.get("notify_group", True))
         try:
             base["interval_sec"] = max(30, min(86400, int(base.get("interval_sec") or 120)))
         except (TypeError, ValueError):
             base["interval_sec"] = 120
         base["discord_token"] = str(base.get("discord_token") or "").strip()
-        base["discord_channel_id"] = str(base.get("discord_channel_id") or "").strip()
+        cid = str(base.get("discord_channel_id") or "").strip()
+        if cid in ("", LEGACY_ASE_DISCORD_CHANNEL_ID):
+            cid = DEFAULT_CONFIG["ark_update"]["discord_channel_id"]
+        base["discord_channel_id"] = cid
         base["steamcmd_path"] = str(base.get("steamcmd_path") or "").strip()
         base["group_ids"] = _norm_group_ids(base.get("group_ids"))
         return base
@@ -7002,8 +7089,41 @@ class ArkUpdateWatcher:
     async def _fetch_dinoindex(self) -> Dict[str, Any]:
         html = await self._fetch_text(ARK_UPDATE_DINOINDEX_URL, timeout=40)
         info: Dict[str, Any] = {"source": "dinoindex", "url": ARK_UPDATE_DINOINDEX_URL, "ok": False}
+        obs = (re.search(r"Observed server build\s*(v[\d.]+)", html)
+               or re.search(r"Most listed official servers report\s*(v[\d.]+)", html))
+        # 2026-12 新页面：<details class="pt-record" ... data-patch-card ...> 卡片，首个即最新补丁
+        m_new = re.search(r'(<details[^>]*data-patch-card[^>]*>)(.*?)</details>', html, re.S)
+        if m_new:
+            open_tag, seg = m_new.group(1), m_new.group(2)
+            ver = (re.search(r'class="pt-build"[^>]*>\s*<strong>\s*([^<]+?)\s*</strong>', seg)
+                   or re.search(r"<strong>\s*(v[\d.]+)\s*</strong>", seg))
+            kind = re.search(r'class="pt-title"[^>]*>\s*<b>(.*?)</b>', seg, re.S)
+            date = re.search(r'<time[^>]*datetime="([^"]+)"', seg)
+            plat = re.search(r'data-platforms="([^"]*)"', open_tag)
+            bullets = [self._strip_tags(b) for b in
+                       re.findall(r'<span class="pt-line">(.*?)</span>', seg, re.S)]
+            bullets = [b for b in bullets if b]
+            link = re.search(r'href="(https://[^"]+)"', seg)
+            ver_s = ver.group(1).strip() if ver else ""
+            if ver_s and not ver_s.lower().startswith("v"):
+                ver_s = "v" + ver_s
+            info.update({
+                "ok": bool(ver_s),
+                "version": ver_s or None,
+                "kind": self._strip_tags(kind.group(1)) if kind else None,
+                "date": date.group(1) if date else None,
+                "platforms": plat.group(1) if plat else None,
+                "bullets": bullets[:6],
+                "observed_server_build": obs.group(1) if obs else None,
+                "mirror_url": link.group(1) if link else None,
+                "full_text": " ".join(bullets[:12]) or None,
+            })
+            info["key"] = "%s|%s" % (info["version"], info["date"])
+            return info
+        # 旧版 <article class="is-latest"> 结构兜底
         m = re.search(r'<article[^>]*class="[^"]*is-latest[^"]*"[^>]*>', html)
         if not m:
+            info["error"] = "dinoindex 页面未找到补丁卡片（网站结构可能又变了）"
             return info
         tag = m.group(0)
         seg = html[m.end(): m.end() + 4000]
@@ -7028,6 +7148,91 @@ class ArkUpdateWatcher:
             "full_text": search.group(1) if search else None,
         })
         info["key"] = "%s|%s" % (info["version"], info["date"])
+        if obs and not info.get("observed_server_build"):
+            info["observed_server_build"] = obs.group(1)
+        return info
+
+    @staticmethod
+    def _clean_patch_line(text: Any) -> str:
+        """清理 Markdown 链接 [文字](url) -> 文字，以及行首的列表符号/标题号。"""
+        s = str(text or "").strip()
+        s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1", s)
+        s = re.sub(r"^#{1,6}\s*", "", s)
+        s = re.sub(r"^[-•*·]\s*", "", s)
+        return re.sub(r"\s+", " ", s).strip()
+
+    async def _fetch_arkbaike(self, max_items: int = 10) -> Dict[str, Any]:
+        """方舟百科 arkbaike 的官方 Discord #patch-notes 同步包（免 Token，含冬季仙境等 MOD 更新，自带中文译文）。"""
+        raw_data: Optional[Dict[str, Any]] = None
+        last_exc: Optional[Exception] = None
+        for url in (ARK_UPDATE_ARKBAIKE_URL, ARK_UPDATE_ARKBAIKE_FULL_URL):
+            try:
+                txt = await self._fetch_text(url, headers={"Accept": "application/json"}, timeout=30)
+                data = json.loads(txt)
+                if isinstance(data, dict) and isinstance(data.get("items"), list) and data["items"]:
+                    raw_data = data
+                    break
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+        info: Dict[str, Any] = {"source": "arkbaike", "url": "https://arkbaike.com/patches", "ok": False}
+        if raw_data is None:
+            info["error"] = f"arkbaike 补丁接口拉取失败：{last_exc or '返回为空'}"
+            return info
+        norm: List[Dict[str, Any]] = []
+        for it in (raw_data.get("items") or [])[:max_items]:
+            if not isinstance(it, dict):
+                continue
+            msg_id = str(it.get("id") or "").strip()
+            if not msg_id:
+                continue
+            ver_raw = str(it.get("version") or "").strip().lstrip("vV")
+            kind = str(it.get("kind") or "").strip().lower()
+            title_zh = self._clean_patch_line(it.get("titleZh")) or self._clean_patch_line(it.get("titleEn"))
+            title_en = self._clean_patch_line(it.get("titleEn")) or title_zh
+            # kind=patch 在 arkbaike 分类里就是「补丁/Mod 更新」（如冬季仙境 v66），其标题含 Mod 也判为 MOD
+            is_mod = kind == "patch" or bool(re.search(r"\bmod\b", title_en, re.I))
+            bz: List[str] = []
+            for x in (it.get("bodyZh") or []):
+                c = self._clean_patch_line(x)
+                if c and c not in ("Changes", "变更"):
+                    bz.append(c)
+            be: List[str] = []
+            for x in (it.get("bodyEn") or []):
+                c = self._clean_patch_line(x)
+                if c and c.lower() != "changes":
+                    be.append(c)
+            norm.append({
+                "source": "arkbaike",
+                "id": msg_id,
+                "key": msg_id,
+                "ok": True,
+                "version": ("v" + ver_raw) if ver_raw else "",
+                "kind": kind,
+                "is_mod": is_mod,
+                "title_zh": title_zh,
+                "title_en": title_en,
+                "bullets_zh": bz[:8],
+                "bullets_en": be[:8],
+                "date": str(it.get("ts") or "")[:10],
+                "timestamp": str(it.get("ts") or ""),
+                "url": str(it.get("url") or "https://arkbaike.com/patches"),
+            })
+        if not norm:
+            info["error"] = "arkbaike 补丁包内没有可用条目"
+            return info
+        top = norm[0]
+        info.update({
+            "ok": True,
+            "key": top["id"],
+            "version": top["version"],
+            "kind": top["kind"],
+            "date": top["date"],
+            "title_zh": top["title_zh"],
+            "title_en": top["title_en"],
+            "is_mod": top["is_mod"],
+            "items": norm,
+            "updated_at": str(raw_data.get("updatedAt") or ""),
+        })
         return info
 
     async def _fetch_forum_thread(self) -> Dict[str, Any]:
@@ -7047,10 +7252,27 @@ class ArkUpdateWatcher:
         info["key"] = "%s|%s" % (info["network_version"], info["first_entry"])
         return info
 
+    @staticmethod
+    def _match_discord_patch(content: str) -> Optional[Tuple[str, str]]:
+        """从 Discord 消息正文提取 (版本号, 标题行)。兼容 v104.13、v66 与 Winter Wonderland Mod Update - v66。"""
+        text = str(content or "")
+        m = re.search(r"(v\d+\.\d+(?:\.\d+)?)\s*[-–—:]?\s*([^\n]{2,90})", text)
+        if m:
+            return m.group(1), m.group(2).strip("* ").strip()
+        m = re.search(r"([^\n]{2,70}?Mod Update\s*[-–—:]\s*v\d+(?:\.\d+)?)", text, re.I)
+        if m:
+            full = m.group(1).strip("*# ").strip()
+            vm = re.search(r"(v\d+(?:\.\d+)?)", full, re.I)
+            return (vm.group(1) if vm else "v?"), full
+        m = re.search(r"(?:^|\n)\s*#*\s*(v\d{2,4}(?:\.\d+)?)\s*[-–—:]\s*([^\n]{2,90})", text)
+        if m:
+            return m.group(1), m.group(2).strip("* ").strip()
+        return None
+
     async def _fetch_discord(self, token: str, channel: str) -> Dict[str, Any]:
         info: Dict[str, Any] = {"source": "discord", "ok": False, "configured": bool(token and channel)}
         if not info["configured"]:
-            info["note"] = "未配置 Discord Bot Token（可选；不配也能用 dinoindex + 官方论坛）"
+            info["note"] = "未配置 Discord Bot Token（可选；不配也能用 arkbaike + dinoindex 免费源）"
             return info
         sess = self.bridge.session
         if sess is None or sess.closed:
@@ -7080,12 +7302,12 @@ class ArkUpdateWatcher:
             if not isinstance(msg, dict):
                 continue
             content = _discord_message_text(msg)
-            m = re.search(r"(v\d+\.\d+(?:\.\d+)?)\s*[-–—:]?\s*([^\n]{2,90})", content)
-            if m:
+            parsed = self._match_discord_patch(content)
+            if parsed:
                 info.update({
                     "ok": True,
-                    "version": m.group(1),
-                    "headline": m.group(2).strip("* ").strip(),
+                    "version": parsed[0],
+                    "headline": parsed[1],
                     "timestamp": msg.get("timestamp"),
                     "content": content,
                     "message_id": msg.get("id"),
@@ -7154,7 +7376,8 @@ class ArkUpdateWatcher:
             return listed
         chans = listed.get("channels") or []
         source_id = (source_id or "").strip() or DEFAULT_CONFIG["ark_update"]["discord_channel_id"]
-        official_sources = {DEFAULT_CONFIG["ark_update"]["discord_channel_id"], "735188458972381194"}
+        official_sources = {DEFAULT_CONFIG["ark_update"]["discord_channel_id"], "735188458972381194",
+                            LEGACY_ASE_DISCORD_CHANNEL_ID}
         target_sources = {source_id} | official_sources
         sess = self.bridge.session
         if sess is None or sess.closed:
@@ -7251,9 +7474,11 @@ class ArkUpdateWatcher:
 
     async def _collect(self, cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
         jobs: List[Tuple[str, Any]] = []
+        if cfg.get("use_arkbaike", True):
+            jobs.append(("arkbaike", self._fetch_arkbaike()))
         if cfg.get("use_dinoindex", True):
             jobs.append(("dinoindex", self._fetch_dinoindex()))
-        if cfg.get("use_forum", True):
+        if cfg.get("use_forum", False):
             jobs.append(("survivetheark-forum", self._fetch_forum_thread()))
         jobs.append(("discord", self._fetch_discord(cfg.get("discord_token") or "", cfg.get("discord_channel_id") or "")))
         if cfg.get("steamcmd_path"):
@@ -7279,6 +7504,15 @@ class ArkUpdateWatcher:
         if src == "steamcmd-build":
             bid = str(r.get("buildid") or r.get("key") or "").strip()
             return f"build:{bid}" if bid else ""
+        if src == "arkbaike":
+            # MOD 补丁用标题键（避免 MOD 的 v66 与本体历史 v66 冲突）；本体版本与 dinoindex/Discord 互通去重
+            if r.get("is_mod"):
+                t = str(r.get("title_en") or r.get("title_zh") or r.get("key") or "").strip().lower()
+                return f"modpatch:{t}" if t else ""
+            aver = str(r.get("version") or "").strip().lower()
+            if aver and aver != "v?":
+                return "version:" + aver
+            return f"arkbaike:{r.get('id') or r.get('key')}"
         ver = str(r.get("version") or r.get("network_version") or "").strip().lower()
         if ver:
             return "version:" + ver
@@ -7288,6 +7522,8 @@ class ArkUpdateWatcher:
     @staticmethod
     def _brief(r: Dict[str, Any]) -> str:
         src = str(r.get("source") or "")
+        if src == "arkbaike":
+            return str(r.get("title_zh") or r.get("title_en") or r.get("version") or r.get("key") or "")
         if src == "dinoindex":
             return " · ".join(str(x) for x in (r.get("version"), r.get("kind"), r.get("date")) if x)
         if src == "survivetheark-forum":
@@ -7305,10 +7541,147 @@ class ArkUpdateWatcher:
         return translate_ark_text(text) if lang == "zh" else text
 
     @staticmethod
-    def format_changes(changes: List[Dict[str, Any]]) -> str:
+    def localize_patch_names(text: Any) -> str:
+        """只把词库里精确收录的完整英文名称替换成中文（整词边界，不猜缩写、不翻零散单词）。
+        用于 arkbaike 自带中文译文中残留的英文专名（如 Dragontopia -> 龙国、Winter Wonderland -> 冬季仙境），
+        词库没有的名称（如 Yuty、Jolly Stone）一律原样保留，绝不硬猜。"""
+        s = str(text or "")
+        if not s:
+            return s
+        pat, mapping = _ark_glossary()
+        if pat is not None:
+            def _sub_name(m: re.Match) -> str:
+                word = m.group(0)
+                # 保护未收录的连续英文短语：若左右紧邻其它英文单词（如 Jolly Stone 里的 Stone），不拆开硬翻
+                before, after = s[:m.start()], s[m.end():]
+                if re.search(r"[A-Za-z]{2,}[ \t]+$", before) or re.match(r"[ \t]+[A-Za-z]{2,}", after):
+                    return word
+                return mapping.get(word.lower(), word)
+            s = pat.sub(_sub_name, s)
+        s = re.sub(r"(?<=[\u4e00-\u9fff])[ \t]+(?=[\u4e00-\u9fff])", "", s)
+        return s
+
+    @staticmethod
+    def _canon_version(ver: Any) -> str:
+        v = str(ver or "").strip().lower()
+        v = re.sub(r"^v(?=\d)", "", v)
+        return v
+
+    @staticmethod
+    def _merge_changes(changes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """跨源合并去重 + 剔除无明细的论坛大版本帖：
+        - 官方论坛 Server 帖只有一行版本标题（且版本落后于小版本补丁），一律不进群公告；
+        - 同一个本体版本号在 arkbaike / Discord / dinoindex 重复出现时只保留一份，优先 arkbaike（中文最通顺）；
+          若被合并的 dinoindex 带有「官服实际构建号」，补到保留条目上。
+        - MOD 补丁只在同一 MOD 标题完全相同时合并，避免和本体版本号混淆。
+        """
+        prio = {"arkbaike": 0, "discord": 1, "dinoindex": 2}
+        out: List[Dict[str, Any]] = []
+        pos: Dict[Tuple[str, str], int] = {}
+        for r in changes or []:
+            src = str(r.get("source") or "")
+            if src == "survivetheark-forum":
+                continue
+            item = dict(r)
+            if item.get("is_mod"):
+                t = str(item.get("title_en") or item.get("title_zh") or "").lower()
+                t = re.sub(r"v?\d+(?:\.\d+)*", "", t)
+                t = re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", t)
+                gk: Optional[Tuple[str, str]] = ("mod", t) if t else None
+            else:
+                cv = ArkUpdateWatcher._canon_version(item.get("version"))
+                gk = ("ver", cv) if cv else None
+            if gk is None:
+                out.append(item)
+                continue
+            if gk not in pos:
+                pos[gk] = len(out)
+                out.append(item)
+                continue
+            idx = pos[gk]
+            cur = out[idx]
+            obs = item.get("observed_server_build")
+            if (prio.get(src, 3) < prio.get(str(cur.get("source") or ""), 3)):
+                if obs is None and cur.get("observed_server_build"):
+                    item["observed_server_build"] = cur["observed_server_build"]
+                out[idx] = item
+            elif obs and not cur.get("observed_server_build"):
+                cur["observed_server_build"] = obs
+        return out
+
+    _BULLET_SENT_STARTS = ("修复", "增加", "减少", "提高", "降低", "调整", "优化", "现在", "允许", "使", "将", "当", "改进了", "防止")
+
+    @staticmethod
+    def _compact_bullets(raw_list: List[Any], limit: int = 5) -> List[str]:
+        """精简要点：连续 ≥3 个极短条目（如药水名列表）合并成一行顿号分隔，其余保留完整句子，最多 limit 行。"""
+        cleaned = [ArkUpdateWatcher._clean_patch_line(x) for x in (raw_list or [])]
+        cleaned = [c for c in cleaned if c]
+        merged: List[str] = []
+        short_buf: List[str] = []
+
+        def flush() -> None:
+            if len(short_buf) >= 3:
+                joined = "、".join(short_buf)
+                if len(joined) > 52:
+                    keep: List[str] = []
+                    n = 0
+                    for w in short_buf:
+                        if sum(len(x) for x in keep) + len(w) + max(0, n - 1) > 44:
+                            break
+                        keep.append(w)
+                        n += 1
+                    joined = "、".join(keep) + f" 等 {len(short_buf)} 项"
+                merged.append(joined)
+            else:
+                merged.extend(short_buf)
+            short_buf.clear()
+
+        for s in cleaned:
+            is_short = (
+                len(s) <= 12
+                and not s.endswith(("。", ":", "：", ")", "）"))
+                and "的" not in s
+                and not any(s.startswith(w) for w in ArkUpdateWatcher._BULLET_SENT_STARTS)
+            )
+            if is_short:
+                short_buf.append(s)
+            else:
+                flush()
+                merged.append(s)
+        flush()
+        return merged[:max(1, int(limit))]
+
+    @staticmethod
+    def format_changes(changes: List[Dict[str, Any]], lang: str = "en") -> str:
+        zh_mode = str(lang or "en").strip().lower() != "en"
+        changes = ArkUpdateWatcher._merge_changes(changes)
         lines = ["【方舟：生存飞升 · 更新公告】检测到新版本"]
+        used_arkbaike = False
         for r in changes:
             src = str(r.get("source") or "")
+            if src == "arkbaike":
+                used_arkbaike = True
+                title = (r.get("title_zh") if zh_mode else r.get("title_en")) or r.get("title_en") or r.get("version") or "?"
+                if zh_mode:
+                    title = ArkUpdateWatcher.localize_patch_names(title)
+                tag = (("官方 MOD 更新" if r.get("is_mod") else "官方补丁日志") if zh_mode
+                       else ("Official Mod Update" if r.get("is_mod") else "Official Patch Notes"))
+                line = f"◆ {tag}：{title}" if zh_mode else f"◆ {tag}: {title}"
+                date = str(r.get("date") or "")[:10]
+                if date:
+                    line += f"（{date}）" if zh_mode else f" ({date})"
+                lines.append(line)
+                bl = r.get("bullets_zh" if zh_mode else "bullets_en") or []
+                if zh_mode:
+                    for b in ArkUpdateWatcher._compact_bullets(bl, limit=5):
+                        lines.append("  · " + ArkUpdateWatcher.localize_patch_names(b)[:150])
+                else:
+                    for b in bl[:6]:
+                        lines.append("  · " + ArkUpdateWatcher._clean_patch_line(b)[:150])
+                if r.get("observed_server_build"):
+                    lines.append(("  官服实际构建：" if zh_mode else "  Official server build: ") + str(r["observed_server_build"]))
+                continue
+            blk: List[str] = []
             if src == "discord":
                 ver = r.get("version") or "?"
                 head = str(r.get("headline") or "").strip()
@@ -7318,33 +7691,60 @@ class ArkUpdateWatcher:
                     line += f" · {head}"
                 if ts:
                     line += f"（{ts}）"
-                lines.append(line)
+                blk.append(line)
                 body = [ln.strip() for ln in str(r.get("content") or "").splitlines() if ln.strip()]
-                for ln in body[:8]:
-                    lines.append("  " + ln[:140])
+                for ln in body[:5]:
+                    blk.append("  " + ln[:140])
             elif src == "dinoindex":
-                line = f"◆ dinoindex 补丁追踪：{r.get('version') or '?'}"
+                line = f"◆ dinoindex 补丁：{r.get('version') or '?'}"
                 if r.get("kind"):
                     line += f" · {r.get('kind')}"
                 if r.get("date"):
-                    line += f"（{r.get('date')}）"
-                lines.append(line)
-                for b in (r.get("bullets") or [])[:4]:
-                    lines.append("  · " + str(b)[:120])
+                    line += f"（{str(r.get('date'))[:10]}）"
+                blk.append(line)
+                bl = ArkUpdateWatcher._compact_bullets(r.get("bullets") or [], limit=4) if zh_mode else (r.get("bullets") or [])[:4]
+                for b in bl:
+                    blk.append("  · " + str(b)[:130])
                 if r.get("observed_server_build"):
-                    lines.append("  官服实际构建：" + str(r["observed_server_build"]))
-            elif src == "survivetheark-forum":
-                line = "◆ 官方论坛 Server 帖：" + str(r.get("network_version") or "?")
-                if r.get("first_entry"):
-                    line += f" · {r.get('first_entry')}"
-                lines.append(line)
+                    blk.append("  官服实际构建：" + str(r["observed_server_build"]))
             elif src == "steamcmd-build":
-                lines.append("◆ SteamCMD 服务器端构建号：" + str(r.get("buildid") or "?"))
+                blk.append("◆ SteamCMD 服务器端构建号：" + str(r.get("buildid") or "?"))
             else:
-                lines.append(f"◆ {src}：{ArkUpdateWatcher._brief(r)}")
-        lines.append("（准备更新服务器的话，记得提前通知玩家并备份存档）")
+                blk.append(f"◆ {src}：{ArkUpdateWatcher._brief(r)}")
+            if zh_mode:
+                blk = translate_ark_text("\n".join(blk)).split("\n")
+            lines.extend(blk)
+        if used_arkbaike:
+            lines.append("完整补丁列表：https://arkbaike.com/patches")
+        lines.append("（更新服务器前请提前通知玩家并备份存档）")
         text = "\n".join(lines)
-        return text[:1800]
+        return text[:3800]
+
+    @staticmethod
+    def _expand_arkbaike(results: List[Dict[str, Any]], per_source: int = 6) -> List[Dict[str, Any]]:
+        """手动查询/测试推送时把 arkbaike 包展开成前几条候选补丁，再由 _pick_latest_highlights 挑选精简。"""
+        out: List[Dict[str, Any]] = []
+        for r in results:
+            if r.get("source") == "arkbaike" and r.get("ok") and isinstance(r.get("items"), list) and r["items"]:
+                out.extend(dict(it) for it in r["items"][:per_source] if isinstance(it, dict))
+            else:
+                out.append(r)
+        return out
+
+    def _pick_latest_highlights(self, results: List[Dict[str, Any]], max_items: int = 2) -> List[Dict[str, Any]]:
+        """手动「更新公告」/测试推送：跨源去重后优先挑最新的 1 条官方 MOD 补丁 + 1 条最新本体补丁（最多 2 条），
+        避免把一堆不同来源的重复版本和旧论坛帖一次性糊到群里。"""
+        expanded = self._expand_arkbaike(results, per_source=6)
+        cands = [r for r in expanded
+                 if r.get("ok") and (r.get("version") or r.get("network_version") or r.get("key") or r.get("buildid"))]
+        merged = [r for r in self._merge_changes(cands) if r.get("source") != "steamcmd-build"]
+        if not merged:
+            merged = self._merge_changes(cands)
+        mod = next((r for r in merged if r.get("is_mod")), None)
+        base = next((r for r in merged if not r.get("is_mod")), None)
+        chosen = [r for r in (mod, base) if r is not None][:max_items]
+        # 按 merged 原始时间顺序输出
+        return [r for r in merged if r in chosen]
 
     async def _push_groups(self, cfg: Dict[str, Any], message: str) -> Dict[str, Any]:
         """更新公告单独推送：只发到 ark_update.group_ids 里填写的群（可多个，逗号分隔）。"""
@@ -7358,31 +7758,27 @@ class ArkUpdateWatcher:
         """群指令「@机器人 方舟更新/更新日志/更新」用：获取当前各源最新版本整理成公告（正式标题，不含测试字样）。"""
         cfg = self._cfg(cfg)
         results = await self._collect(cfg)
-        picked: List[Dict[str, Any]] = [
-            r for r in results
-            if r.get("ok") and (r.get("version") or r.get("network_version") or r.get("buildid") or r.get("key"))
-        ]
+        picked = self._pick_latest_highlights(results, max_items=2)
         if not picked:
             return ""
-        return self.localize_message(self.format_changes(picked), cfg).replace(
+        lang = "en" if str(cfg.get("lang") or "zh").strip().lower() == "en" else "zh"
+        return self.format_changes(picked, lang=lang).replace(
             "【方舟：生存飞升 · 更新公告】检测到新版本",
             "【方舟：生存飞升 · 更新公告】最新版本", 1)
 
     async def send_latest_notice(self, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """测试按钮：把当前各更新源抓到的最新版本整理成一条公告，直接发到 QQ 群（不改基线、不去重）。"""
+        """测试按钮：把当前各更新源抓到的最新重点补丁（跨源去重、1 MOD + 1 本体）整理成一条精简公告发到 QQ 群。"""
         cfg = self._cfg(cfg)
         results = await self._collect(cfg)
-        good = [r for r in results
-                if r.get("ok") and (r.get("version") or r.get("network_version") or r.get("buildid") or r.get("key"))]
-        # 与真实播报保持一致：同版本的多个源都列出来（轻微的重复也好过漏掉 Discord 的小版本说明）
-        picked: List[Dict[str, Any]] = good
+        picked: List[Dict[str, Any]] = self._pick_latest_highlights(results, max_items=2)
         errors = {str(r.get("source") or ""): str(r.get("error") or r.get("note") or "")
                   for r in results if not r.get("ok")}
         if not picked:
             summary = "；".join(f"{k} 失败：{v}" for k, v in errors.items() if v) or "没有可用的更新源"
             return {"ok": False, "error": "没有获取到更新公告内容：" + summary[:300],
                     "errors": errors, "results": results}
-        message = self.localize_message(self.format_changes(picked), cfg).replace(
+        lang = "en" if str(cfg.get("lang") or "zh").strip().lower() == "en" else "zh"
+        message = self.format_changes(picked, lang=lang).replace(
             "【方舟：生存飞升 · 更新公告】检测到新版本",
             "【方舟：生存飞升 · 更新公告】最新版本（测试消息）", 1)
         res = await self._push_groups(cfg, message)
@@ -7406,14 +7802,49 @@ class ArkUpdateWatcher:
         self.last_error = ""
         try:
             results = await self._collect(cfg)
+            # 同轮多源同时变化时，按优先级处理（arkbaike 中文最全 > discord 官方原文 > dinoindex），保证去重留下最优源
+            _src_order = {"arkbaike": 0, "discord": 1, "dinoindex": 2, "survivetheark-forum": 4}
+            results = sorted(results, key=lambda x: _src_order.get(str(x.get("source") or ""), 3))
             state = self._load_state()
             sources_state: Dict[str, Any] = state["sources"]
             notified: Dict[str, str] = state["notified"]
             changes: List[Dict[str, Any]] = []
             baseline: List[str] = []
             update_map: Dict[str, Any] = {}
+            batch_dk: set = set()  # 同一轮里跨源也按版本去重（arkbaike 已收的补丁，dinoindex 同轮不再重复发）
             for r in results:
-                if not (r.get("ok") and r.get("key")):
+                if not r.get("ok"):
+                    continue
+                if r.get("source") == "arkbaike" and isinstance(r.get("items"), list):
+                    items = [it for it in r["items"] if isinstance(it, dict) and it.get("id")]
+                    if not items:
+                        continue
+                    cur_ids = [str(it["id"]) for it in items]
+                    now_iso = dt.datetime.now().isoformat(timespec="seconds")
+                    entry_state = {
+                        "key": cur_ids[0], "ids": cur_ids,
+                        "version": r.get("version") or "", "seen_at": now_iso,
+                    }
+                    prev = sources_state.get("arkbaike")
+                    prev_key = (prev or {}).get("key")
+                    if prev is None or prev_key is None:
+                        # 首次见到 arkbaike 源只记基线（不把镜像里已有的历史补丁刷到群里）
+                        baseline.append("arkbaike")
+                        update_map["arkbaike"] = entry_state
+                        continue
+                    known_ids = set(str(x) for x in (prev.get("ids") or [prev_key]))
+                    new_items = [it for it in reversed(items) if str(it["id"]) not in known_ids]
+                    update_map["arkbaike"] = entry_state  # 发群失败时下面会 pop 掉，下轮按旧 ids 重试
+                    for it in new_items[-6:]:
+                        c = dict(it)
+                        dk = self._dedupe_key(c)
+                        if dk and (dk in notified or dk in batch_dk):
+                            continue
+                        if dk:
+                            batch_dk.add(dk)
+                        changes.append(c)
+                    continue
+                if not r.get("key"):
                     continue
                 src = str(r["source"])
                 key = str(r["key"])
@@ -7426,10 +7857,12 @@ class ArkUpdateWatcher:
                     update_map[src] = entry
                 elif str(old) != key:
                     dk = self._dedupe_key(r)
-                    if dk and dk in notified:
-                        # 其它源已经播报过同一版本，只更新基线，不重复发群
+                    if dk and (dk in notified or dk in batch_dk):
+                        # 其它源已经播报过同一版本（历史或本轮前面已收集），只更新基线，不重复发群
                         update_map[src] = entry
                     else:
+                        if dk:
+                            batch_dk.add(dk)
                         changes.append(r)
                         update_map[src] = entry
             should_push = cfg["enabled"] if push is None else bool(push)
@@ -7437,27 +7870,43 @@ class ArkUpdateWatcher:
             push_err = ""
             message = ""
             if changes:
-                message = self.localize_message(self.format_changes(changes), cfg)
+                changes = self._merge_changes(changes)
+            if changes:
+                lang = "en" if str(cfg.get("lang") or "zh").strip().lower() == "en" else "zh"
                 if should_push and cfg.get("notify_group", True):
-                    push_res = await self._push_groups(cfg, message)
-                    ok = bool(push_res.get("ok"))
-                    if ok:
+                    # 超过 3 条时分批发送（每条消息最多 3 条补丁），既避免单条超长刷屏，也不漏推
+                    batches = [changes[i:i + 3] for i in range(0, len(changes), 3)]
+                    all_ok = True
+                    last_err = ""
+                    sent_msgs: List[str] = []
+                    for bi, batch in enumerate(batches):
+                        msg = self.format_changes(batch, lang=lang)
+                        push_res = await self._push_groups(cfg, msg)
+                        if not push_res.get("ok"):
+                            all_ok = False
+                            last_err = push_res.get("error") or "QQ 机器人未连接或没设置群号"
+                            break
+                        sent_msgs.append(msg)
+                        if bi < len(batches) - 1:
+                            await asyncio.sleep(1.2)
+                    if all_ok:
                         pushed = True
+                        message = "\n".join(sent_msgs)
                         for r in changes:
                             dk = self._dedupe_key(r)
                             if dk:
                                 notified[dk] = time.strftime("%Y-%m-%d %H:%M:%S")
                         self.last_push_at = time.time()
-                        self.last_push_text = message[:200]
+                        self.last_push_text = (sent_msgs[0] if sent_msgs else "")[:200]
                         summary = "；".join(self._brief(r) for r in changes)
                         self.bridge.log_event("ark", f"检测到方舟版本更新，已发 QQ 群：{summary}")
                     else:
-                        push_err = ("检测到更新但发群失败（" + (push_res.get("error") or "QQ 机器人未连接或没设置群号") +
-                                    "），下一轮会重试")
+                        push_err = ("检测到更新但发群失败（" + str(last_err) + "），下一轮会重试")
                         self.bridge.log_event("warn", push_err)
-                        for r in changes:
-                            update_map.pop(str(r.get("source")), None)
+                        for src_k in {str(r.get("source")) for r in changes}:
+                            update_map.pop(src_k, None)
                 else:
+                    message = self.format_changes(changes, lang=lang)
                     self.bridge.log_event(
                         "ark", "检测到方舟版本变化（未开启推送或临时检测）：" +
                         "；".join(self._brief(r) for r in changes))
@@ -8650,7 +9099,8 @@ class MapDataManager:
             # 热加载到正在运行的 ArkMaps 实例（保留缓存目录，已生成的缓存图也尽量复用）
             if self.bridge.ark_maps is None:
                 self.bridge.ark_maps = ArkMaps(dest_dir, BASE_DIR / "map_cache", self.bridge.dinosaur_names,
-                                               logger=lambda msg: log.warning("[资源分布] %s", msg))
+                                               logger=lambda msg: log.warning("[资源分布] %s", msg),
+                                               alias_file=BASE_DIR / DEFAULT_ALIAS_FILENAME)
             else:
                 self.bridge.ark_maps.reload_data(dest_dir)
             if not self.bridge.ark_maps.available:
@@ -8700,7 +9150,8 @@ class Bridge:
         self.dinosaur_names = DinosaurNames()
         try:
             self.ark_maps = ArkMaps(self.mapdata.resolve_data_dir(), BASE_DIR / "map_cache", self.dinosaur_names,
-                                    logger=lambda msg: log.warning("[资源分布] %s", msg))
+                                    logger=lambda msg: log.warning("[资源分布] %s", msg),
+                                    alias_file=BASE_DIR / DEFAULT_ALIAS_FILENAME)
         except Exception as exc:  # noqa: BLE001
             log.exception("初始化资源分布模块失败")
             self.ark_maps = None
@@ -9064,6 +9515,7 @@ class Bridge:
         if feat.get("my_info_show_location"):
             lines.append("[归属地] —")
         return "\n".join(lines)
+
 
     async def _send_to_plugin(self, client: PluginClient, payload: Dict[str, Any]) -> bool:
         try:
@@ -9454,6 +9906,23 @@ class Bridge:
                     if text:
                         profile = {k: msg.get(k) for k in ("tribe", "level", "player_id", "tribe_id") if msg.get(k) is not None}
                         await self.on_game_chat(client, player, text, str(msg.get("eos") or ""), profile)
+                elif mtype in ("profile", "profiles"):
+                    # 插件主动同步的单条/批量角色档案：只更新本地角色档案并节流落盘，不当作聊天转发
+                    items = msg.get("players") if mtype == "profiles" else [msg]
+                    if isinstance(items, list):
+                        for item in items:
+                            if not isinstance(item, dict):
+                                continue
+                            peos = str(item.get("eos") or "").strip()
+                            if not peos:
+                                continue
+                            pname = str(item.get("player") or "").strip()
+                            self.players.update_profile(
+                                peos, save=False,
+                                name=pname or None, map=client.map_name,
+                                level=item.get("level"), tribe=item.get("tribe"),
+                                player_id=item.get("player_id"), tribe_id=item.get("tribe_id"),
+                            )
                 elif mtype == "ping":
                     continue
         except (asyncio.TimeoutError, asyncio.IncompleteReadError, ConnectionError, OSError):
@@ -9531,6 +10000,9 @@ class Bridge:
             lines += [
                 "· /分布 地图 资源或龙名 查看资源或龙的分布图",
             ]
+        if self.config.get("features", {}).get("server_players", True):
+            admin_only = bool(self.config.get("features", {}).get("server_players_admin_only", False))
+            lines.append("· @机器人 发送 人数 / 在线人数 查看各服务器在线人数" + ("（仅群主/管理员可用）" if admin_only else ""))
         lines += [
             "· /帮助 显示本说明",
             "游戏里在公屏发送 bdqq+你的QQ号 可绑定角色",
@@ -9567,6 +10039,73 @@ class Bridge:
         self.log_event("ark" if is_ark else "hanhua",
                        f"已按群友指令把最新{'方舟更新公告' if is_ark else '汉化补丁日志'}发到群 {group_id}")
 
+    def render_server_players(self, counts: Dict[str, int]) -> str:
+        """总人数 + 各有人地图人数（没人的地图不列出）。"""
+        clean = {name: max(0, int(cnt)) for name, cnt in (counts or {}).items()}
+        total = sum(clean.values())
+        lines = ["【服务器在线人数】", f"全服总人数：{total} 人"]
+        rows = [(self.display_map(name), cnt) for name, cnt in clean.items() if cnt > 0]
+        if rows:
+            lines.append("")
+            for label, cnt in rows:
+                lines.append(f"· {label}：{cnt} 人")
+        else:
+            lines.append("当前所有服务器都没有人在线")
+        return "\n".join(lines)
+
+    async def _query_server_players_counts(self) -> Dict[str, int]:
+        """并行查询所有已启用地图的在线人数：优先 RCON ListPlayers 实时数据，失败/未配 RCON 时用本地在线名单兜底。
+        8 秒内结果缓存 + 并发锁，防止群里连续查询把 RCON 打满。
+        """
+        now = time.monotonic()
+        cache = getattr(self, "_players_query_cache", None)
+        if cache and now - cache[0] < 8.0:
+            return dict(cache[1])
+        lock = getattr(self, "_players_query_lock", None)
+        if lock is None:
+            lock = self._players_query_lock = asyncio.Lock()
+        async with lock:
+            cache = getattr(self, "_players_query_cache", None)
+            if cache and time.monotonic() - cache[0] < 8.0:
+                return dict(cache[1])
+            servers_root = str(self.config.get("servers_root") or "")
+            entries: List[Dict[str, Any]] = []
+            seen = set()
+            for e in self.config.get("maps", []):
+                name = str(e.get("name") or "").strip()
+                if not name or name in seen or not e.get("enabled", True):
+                    continue
+                seen.add(name)
+                entries.append(e)
+            extra_names: List[str] = []
+            for c in self.clients.values():
+                if c.map_name and c.map_name not in seen and c.map_name not in extra_names:
+                    extra_names.append(c.map_name)
+
+            async def count_one(entry: Dict[str, Any]) -> Tuple[str, int]:
+                name = str(entry["name"])
+                fallback = len(self.online.get(name, ()))
+                try:
+                    summary = resolve_map_rcon(entry, servers_root)
+                except Exception:  # noqa: BLE001
+                    return name, fallback
+                if not summary.get("ready"):
+                    return name, fallback
+                try:
+                    body = await rcon_command(
+                        summary["host"], int(summary["port"]), summary["password"], "ListPlayers", timeout=4.0)
+                    return name, parse_listplayers_count(body)
+                except Exception as exc:  # noqa: BLE001
+                    log.debug("查询地图 %s 在线人数 RCON 失败，改用本地名单兜底: %s", name, exc)
+                    return name, fallback
+
+            results = await asyncio.gather(*(count_one(e) for e in entries))
+            counts = dict(results)
+            for name in extra_names:
+                counts[name] = len(self.online.get(name, ()))
+            self._players_query_cache = (time.monotonic(), counts)
+            return dict(counts)
+
     async def _send_to_specific_group(self, client: Optional[OneBotClient], group_id: int, text: str) -> bool:
         if client is not None:
             return await client.send_to_group(group_id, text)
@@ -9574,6 +10113,7 @@ class Bridge:
         return bool(res.get("ok"))
 
     async def _handle_qq_my_info(self, client: OneBotClient, user_id: Any, name: str) -> None:
+        # 直接读本地已保存的角色档案（插件绑定/发言/后台定时同步维护），不做实时查询、不等待插件回包
         card = self._player_card(user_id, name)
         if card is None:
             text = ("\n你还没有绑定游戏角色。\n"
@@ -9729,6 +10269,21 @@ class Bridge:
             if not bool(sub_cfg.get("enabled")):
                 return
             await self._handle_qq_update_query(client, incoming_group, is_ark=is_ark)
+            return
+
+        # @机器人 查询服务器在线人数：功能开关开启时在绑定群或资源分布群生效；可选仅群主/管理员可用
+        pop_word = bare_word.rstrip("？?").strip()
+        if at_me and pop_word in SERVER_PLAYERS_KEYWORDS:
+            if not cfg["features"].get("server_players", True):
+                return
+            if cfg["features"].get("server_players_admin_only", False):
+                role = str((sender or {}).get("role") or "").strip().lower()
+                if role not in ("owner", "admin"):
+                    await reply("查询服务器人数仅限群主或群管理员使用")
+                    return
+            counts = await self._query_server_players_counts()
+            await reply(self.render_server_players(counts))
+            self.log_event("players", f"{name} 查询服务器人数（共 {sum(counts.values())} 人在线）→ 群 {incoming_group}")
             return
 
         # 机器人自身的群指令不交给资源分布查询解析（否则「@机器人 下线」会被当成资源名回复「没有认出来」）
@@ -9986,6 +10541,13 @@ class Bridge:
             player_txt = str(data.get("player") or "").strip()
             if tribe_txt and player_txt:
                 data["player"] = f"{tribe_txt}部落的{player_txt}"
+        # 玩家被击杀通知可选带部落名（features.player_death_show_tribe）：显示成「<部落名>部落的玩家」
+        if kind == "player_death" and self.config["features"].get("player_death_show_tribe", False):
+            tribe_txt = str(data.get("tribe") or "").strip()
+            player_txt = str(data.get("player") or "").strip()
+            if tribe_txt and player_txt:
+                tribe_prefix = tribe_txt if tribe_txt.endswith("部落") else tribe_txt + "部落"
+                data["player"] = f"{tribe_prefix}的{player_txt}"
         # 自己恐龙被击杀：owner 是部落名，显示成「<部落名>部落」（如 无敌测试部落的巨蟹）
         if kind == "dino_killed":
             owner_txt = str(data.get("owner") or "").strip()
@@ -10365,6 +10927,118 @@ class Bridge:
         })
         return web.json_response(info)
 
+    def _alias_file_path(self) -> Path:
+        if self.ark_maps is not None:
+            return Path(self.ark_maps.alias_file)
+        return BASE_DIR / DEFAULT_ALIAS_FILENAME
+
+    def _alias_status_fallback(self, path: Path, content: str) -> Dict[str, Any]:
+        return {
+            "total": 0, "species": 0, "resource": 0, "map": 0,
+            "species_entries": 0, "resource_entries": 0, "map_entries": 0, "warnings": [],
+            "loaded_at": "", "error": "", "path": str(path), "exists": path.is_file(), "content": content,
+        }
+
+    async def _handle_maps_aliases_get(self, request: web.Request) -> web.StreamResponse:
+        if not self._authorized(request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        if self.ark_maps is not None:
+            info = await asyncio.get_running_loop().run_in_executor(
+                None, lambda: self.ark_maps.alias_status(include_content=True))
+        else:
+            p = self._alias_file_path()
+            content = DEFAULT_ALIAS_TEMPLATE
+            try:
+                if p.is_file():
+                    content = p.read_text(encoding="utf-8-sig")
+            except Exception:
+                pass
+            info = self._alias_status_fallback(p, content)
+        info["ok"] = True
+        return web.json_response(info)
+
+    async def _handle_maps_aliases_save(self, request: web.Request) -> web.StreamResponse:
+        if not self._authorized(request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        body = await self._read_json_body(request)
+        content = str(body.get("content") if body.get("content") is not None else "")
+        if len(content) > 512 * 1024:
+            return web.json_response({"ok": False, "error": "内容过大（上限 512KB）"}, status=400)
+        try:
+            if self.ark_maps is not None:
+                info = await asyncio.get_running_loop().run_in_executor(
+                    None, lambda: self.ark_maps.save_alias_text(content))
+            else:
+                p = self._alias_file_path()
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(content, encoding="utf-8-sig")
+                info = self._alias_status_fallback(p, content)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("保存 nicknames.txt 失败: %s", exc)
+            return web.json_response({"ok": False, "error": str(exc)})
+        info["ok"] = True
+        self.log_event("map", f"保存自定义称呼对照表：生效 {info.get('total', 0)} 条")
+        return web.json_response(info)
+
+    async def _handle_maps_aliases_reload(self, request: web.Request) -> web.StreamResponse:
+        if not self._authorized(request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        if self.ark_maps is not None:
+            loop = asyncio.get_running_loop()
+            def _do_reload():
+                self.ark_maps.ensure_alias_file()
+                self.ark_maps.reload_aliases()
+                return self.ark_maps.alias_status(include_content=True)
+            info = await loop.run_in_executor(None, _do_reload)
+        else:
+            p = self._alias_file_path()
+            content = p.read_text(encoding="utf-8-sig") if p.is_file() else DEFAULT_ALIAS_TEMPLATE
+            info = self._alias_status_fallback(p, content)
+        info["ok"] = True
+        return web.json_response(info)
+
+    async def _handle_maps_aliases_open(self, request: web.Request) -> web.StreamResponse:
+        if not self._authorized(request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+
+        def _open_notepad():
+            if self.ark_maps is not None:
+                p = self.ark_maps.ensure_alias_file()
+            else:
+                p = self._alias_file_path()
+                p.parent.mkdir(parents=True, exist_ok=True)
+                if not p.is_file():
+                    p.write_text(DEFAULT_ALIAS_TEMPLATE, encoding="utf-8-sig")
+            if os.name == "nt":
+                subprocess.Popen(["notepad.exe", str(p)])
+            else:
+                os.startfile(str(p))  # type: ignore[attr-defined]
+            return str(p)
+
+        try:
+            path = await asyncio.get_running_loop().run_in_executor(None, _open_notepad)
+        except Exception as exc:  # noqa: BLE001
+            return web.json_response({"ok": False, "error": str(exc)})
+        return web.json_response({"ok": True, "path": path})
+
+    async def _handle_maps_aliases_reset(self, request: web.Request) -> web.StreamResponse:
+        if not self._authorized(request):
+            return web.json_response({"error": "unauthorized"}, status=401)
+        try:
+            if self.ark_maps is not None:
+                info = await asyncio.get_running_loop().run_in_executor(
+                    None, self.ark_maps.reset_aliases)
+            else:
+                p = self._alias_file_path()
+                p.write_text(DEFAULT_ALIAS_TEMPLATE, encoding="utf-8-sig")
+                info = self._alias_status_fallback(p, DEFAULT_ALIAS_TEMPLATE)
+                info["content"] = DEFAULT_ALIAS_TEMPLATE
+        except Exception as exc:  # noqa: BLE001
+            return web.json_response({"ok": False, "error": str(exc)})
+        info["ok"] = True
+        self.log_event("map", "恢复默认全量称呼对照表")
+        return web.json_response(info)
+
     async def _render_map_meta(self, kind: str, map_id: str, res: str = "", target: str = "") -> Dict[str, Any]:
         loop = asyncio.get_running_loop()
         if kind == "spawn":
@@ -10484,6 +11158,11 @@ class Bridge:
         app.router.add_post("/api/hanhua_update/check", self._handle_hanhua_update_check)
         app.router.add_post("/api/hanhua_update/test_notify", self._handle_hanhua_update_test_notify)
         app.router.add_get("/api/maps/state", self._handle_maps_state)
+        app.router.add_get("/api/maps/aliases", self._handle_maps_aliases_get)
+        app.router.add_post("/api/maps/aliases/save", self._handle_maps_aliases_save)
+        app.router.add_post("/api/maps/aliases/reload", self._handle_maps_aliases_reload)
+        app.router.add_post("/api/maps/aliases/open", self._handle_maps_aliases_open)
+        app.router.add_post("/api/maps/aliases/reset", self._handle_maps_aliases_reset)
         app.router.add_get("/api/maps/render", self._handle_maps_render)
         app.router.add_get("/api/maps/image/{cache_id}", self._handle_maps_image)
         app.router.add_post("/api/maps/send", self._handle_maps_send)
@@ -10812,7 +11491,7 @@ class Bridge:
         try:
             if isinstance(draft, dict) and draft:
                 merged = dict(self.config.get("ark_update") or {})
-                for k in ("enabled", "interval_sec", "use_dinoindex", "use_forum", "discord_token",
+                for k in ("enabled", "interval_sec", "use_arkbaike", "use_dinoindex", "use_forum", "discord_token",
                           "discord_channel_id", "steamcmd_path", "notify_group", "lang"):
                     if k in draft:
                         merged[k] = draft[k]
@@ -10829,7 +11508,7 @@ class Bridge:
     def _ark_merge_draft(self, draft: Any) -> Dict[str, Any]:
         merged = dict(self.config.get("ark_update") or {})
         if isinstance(draft, dict) and draft:
-            for k in ("enabled", "interval_sec", "use_dinoindex", "use_forum", "discord_token",
+            for k in ("enabled", "interval_sec", "use_arkbaike", "use_dinoindex", "use_forum", "discord_token",
                       "discord_channel_id", "steamcmd_path", "notify_group", "lang"):
                 if k in draft:
                     merged[k] = draft[k]

@@ -1,0 +1,131 @@
+{
+  "updatedAt": "2026-12-28T01:15:05.386Z",
+  "total": 200,
+  "items": [
+    {
+      "id": "1586911818880651431",
+      "version": "66",
+      "titleEn": "Winter Wonderland Mod Update - v66",
+      "titleZh": "冬季仙境 Mod 更新 - v66",
+      "bodyEn": [
+        "-  increased Jolly Stone Army Airship spawns on Dragontopia from 10% to ~50%",
+        "- Jolly Stone Army Airship now provide 10 random 2026 holiday cosmetic unlocks to everyone in range of destroying them (except for the 2026 WW unlocks)",
+        "- Winter Wonderland Yuty spawn overrides will no longer override Modded Yuty classes"
+      ],
+      "bodyZh": [
+        "- Dragontopia 上的 Jolly Stone 陆军飞艇产卵率从 10% 增加到约 50%",
+        "- Jolly Stone 陆军飞艇现在为摧毁它们范围内的每个人提供 10 个随机 2026 年节日装饰解锁（2026 年 WW 解锁除外）",
+        "- 冬季仙境 Yuty 生成覆盖将不再覆盖 Modded Yuty 类"
+      ],
+      "kind": "patch",
+      "ts": "2026-12-28T01:01:01.017000+00:00",
+      "url": "https://discord.com/channels/1319486926109278340/1319488362159276064/1586911818880651431"
+    },
+    {
+      "id": "1585611428734177301",
+      "version": "104.12",
+      "titleEn": "v104.12 - Minor version for Servers",
+      "titleZh": "v104.12 - 服务器端小版本",
+      "bodyEn": [
+        "-  Fixed a client crash when loading into a second map  (Caused by Winter Wonderland Mod. Please update your servers)",
+        "- Increased the number of Potions produced per brew at the Potion Station.",
+        "- Increased from 1 to 10 per brew:",
+        "- Potion of Featherfall",
+        "- Potion of Springstep",
+        "- Potion of Waterbreathing",
+        "- Potion of Polymorph",
+        "- Potion of Obscuring Mist"
+      ],
+      "bodyZh": [
+        "- 修复了加载第二张地图时客户端崩溃的问题（由 Winter Wonderland Mod 引起。请更新您的服务器）",
+        "- 增加了药水站每次酿造的药水数量。",
+        "- 每次酿造从 1 增加到 10：",
+        "- 羽落药水",
+        "- 春步药水",
+        "- 水呼吸药水",
+        "- 变形药水",
+        "- 遮蔽迷雾药水"
+      ],
+      "kind": "server",
+      "ts": "2026-12-24T10:53:43.846000+00:00",
+      "url": "https://discord.com/channels/1319486926109278340/1319488362159276064/1585611428734177301"
+    },
+    {
+      "id": "1585182568767164439",
+      "version": "104.11",
+      "titleEn": "v104.11 - Minor version for Servers",
+      "titleZh": "v104.11 - 服务器端小版本",
+      "bodyEn": [
+        "- Fixed sometimes getting stuck when dismounting a dino or ship.",
+        "- Further improved spawn rates across on Dragontopia.",
+        "- Fixed a couple exploits."
+      ],
+      "bodyZh": [
+        "- 修复了拆卸恐龙或船只时有时会卡住的问题。",
+        "- 进一步提高 Dragontopia 的生成率。",
+        "- 修复了一些漏洞。"
+      ],
+      "kind": "server",
+      "ts": "2026-12-23T06:29:35.662000+00:00",
+      "url": "https://discord.com/channels/1319486926109278340/1319488362159276064/1585182568767164439"
+    },
+    {
+      "id": "1585059036007637072",
+      "version": "104",
+      "titleEn": "v104 - Major version for Servers and Clients",
+      "titleZh": "v104 - 服务器和客户端的主要版本",
+      "bodyEn": [
+        "- Winter Wonderland is now live!",
+        "- Full Winter Wonderland [details here](https://survivetheark.com/index.php?/articles.html/community-crunch-536-tis-the-season-for-loot-r2573/)",
+        "### Changes",
+        "- Increased the cooldown of Xeranox’s healing ability (C) to 45 seconds.",
+        "- Defeating Drathorak now awards a placeable flag to each eligible player and adds a trophy to the boss loot container.",
+        "- Added Dragontopia music to the Bob’s Tall Tales Piano.",
+        "- Reduced the default interval between Elemental Island shutdowns from 5 to 3 in-game days.",
+        "- Elemental Island Shutdown Settings"
+      ],
+      "bodyZh": [
+        "- 冬季仙境现已上线！",
+        "- 完整的冬季仙境[详情](https://survivetheark.com/index.php?/articles.html/community-crunch-536-tis-the-season-for-loot-r2573/)",
+        "### 变化",
+        "- 将 Xeranox 治疗能力 (C) 的冷却时间增加至 45 秒。",
+        "- 击败 Drathorak 现在会向每个符合条件的玩家奖励一面可放置的旗帜，并在 Boss 战利品容器中添加一个奖杯。",
+        "- 将 Dragontopia 音乐添加到 Bob’s Tall Tales 钢琴中。",
+        "- 将元素岛关闭之间的默认间隔从游戏内的 5 天减少到 3 天。",
+        "- 元素岛关闭设置"
+      ],
+      "kind": "both",
+      "ts": "2026-12-22T22:18:43.157000+00:00",
+      "url": "https://discord.com/channels/1319486926109278340/1319488362159276064/1585059036007637072"
+    },
+    {
+      "id": "1583919544563404824",
+      "version": "103.4",
+      "titleEn": "v103.4 - Minor version for Xbox and PlayStation Clients",
+      "titleZh": "v103.4 - Xbox 和 PlayStation 客户端小版本",
+      "bodyEn": [
+        "- Adjusted stasis ranges for Single Player and Non-Dedicated.",
+        "Bug Fixes (continued)",
+        "- Improved the appearance of environmental clutter on the Elemental Island.",
+        "- Fixed battle music failing to play when fighting Stone Army constructs.",
+        "- Fixed Outpost music failing to play while aboard an airship.",
+        "- Fixed Dragontopia dragon milestones and skill tree progress failing to track on other maps.",
+        "- Fixed a hitch when opening the inventory of a structure linked to a Library containing blueprints.",
+        "- Fixed the gamepad cursor’s starting position when selecting a server during a transfer. It now starts on the Join button."
+      ],
+      "bodyZh": [
+        "- 调整了单人游戏和非专用游戏的停滞范围。",
+        "错误修复（续）",
+        "- 改善了元素岛上环境杂乱的外观。",
+        "- 修复了与石军建筑战斗时无法播放战斗音乐的问题。",
+        "- 修复了在飞艇上时无法播放前哨站音乐的问题。",
+        "- 修复了 Dragontopia 龙里程碑和技能树进度无法在其他地图上追踪的问题。",
+        "- 修复了打开链接到包含蓝图的库的结构清单时出现的问题。",
+        "- 修复了在传输过程中选择服务器时游戏手柄光标的起始位置。现在它从“加入”按钮开始。"
+      ],
+      "kind": "client",
+      "ts": "2026-12-19T18:50:47.226000+00:00",
+      "url": "https://discord.com/channels/1319486926109278340/1319488362159276064/1583919544563404824"
+    }
+  ]
+}

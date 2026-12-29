@@ -191,6 +191,38 @@ def test_dinosaur_names() -> None:
     assert names.display("Summer Drakeling", "en") == "Summer Drakeling"
     assert names.display("Summer Drakeling", "both") == "夏之精灵龙(Summer Drakeling)"
     assert names.display("Drakeling (Summer)", "zh") == "夏之精灵龙"
+    # BOSS 首领（ark.run BOSS 图鉴 21 个）及难度后缀/前缀汉化
+    assert len(names.boss_cn) == 21, len(names.boss_cn)
+    assert names.display("Megapithecus", "zh") == "银背金刚"
+    assert names.display("Megapithecus (Alpha)", "zh") == "银背金刚(困难)"
+    assert names.display("Megapithecus (Alpha)", "en") == "Megapithecus (Alpha)"
+    assert names.display("Megapithecus (beta)", "zh") == "银背金刚(中等)"
+    assert names.display("megapithecus (GAMMA)", "zh") == "银背金刚(简单)"
+    assert names.display("Alpha Megapithecus", "zh") == "银背金刚(困难)"
+    assert names.display("Beta Megapithecus", "zh") == "银背金刚(中等)"
+    assert names.display("Gamma Megapithecus", "zh") == "银背金刚(简单)"
+    assert names.display("Dragon (Alpha)", "zh") == "喷火龙(困难)"
+    assert names.display("Broodmother Lysrix (Alpha)", "zh") == "育母蜘蛛(困难)"
+    assert names.display("Moeder, Master of the Ocean (Beta)", "zh") == "海洋之主·莫德尔(中等)"
+    assert names.display("Grendel (Alpha)", "zh") == "大盗龙王·格伦德尔(困难)"
+    assert names.display("Nunatak (Gamma)", "zh") == "冰峰飞龙(简单)"
+    assert names.display("Ice Titan", "zh") == "冰原泰坦"
+    assert names.display("Rockwell", "zh") == "罗克韦尔"
+    assert names.display("Shallocis the Void Above", "zh") == "上界北海巨妖"
+    assert names.display("King Titan", "zh") == "君王泰坦"
+    # 普通龙的 Alpha 前缀仍是「精英」，不被 BOSS 规则抢走
+    assert names.display("Alpha Raptor", "zh") == "精英迅猛龙"
+    # 截图同款日志行：玩家与自家龙被 Megapithecus (Alpha) 击杀，killer 字段完整解析并汉化
+    evs = botmod.parse_log_line(
+        "[2026.12.29-14.23.00:000][  1]LogShooterGame: 2026.12.29_14.23.00: Aimer - Lvl 258 (333方舟pve) was killed by a Megapithecus (Alpha) - Lvl 1 ()!"
+    )
+    assert evs and evs[0]["kind"] == "player_death" and evs[0]["killer"] == "Megapithecus (Alpha)", evs
+    assert names.display(evs[0]["killer"], "zh") == "银背金刚(困难)"
+    evs2 = botmod.parse_log_line(
+        "[2026.12.29-14.23.10:000][  1]LogShooterGame: 2026.12.29_14.23.10: 高棘背龙 - Lvl 237 (高棘背龙) (Tribe of Aimer) was killed by a Megapithecus (Alpha) - Lvl 1 ()!"
+    )
+    assert evs2 and evs2[0]["kind"] == "dino_killed" and evs2[0]["killer"] == "Megapithecus (Alpha)", evs2
+    assert names.display(evs2[0]["killer"], "zh") == "银背金刚(困难)"
     # 未收录的名字（玩家名 / 部落名 / 未知生物）原样返回
     assert names.display("Bobette", "zh") == "Bobette"
     assert names.display("Bobette", "both") == "Bobette"
@@ -1491,7 +1523,7 @@ def test_ark_update_unit() -> None:
     try:
         cfg = botmod.normalize_config({"ark_update": {"enabled": True, "interval_sec": 5, "use_dinoindex": True}})
         assert cfg["ark_update"]["enabled"] is True and cfg["ark_update"]["interval_sec"] == 30, cfg["ark_update"]
-        assert cfg["ark_update"]["use_dinoindex"] is True and cfg["ark_update"]["use_forum"] is True
+        assert cfg["ark_update"]["use_dinoindex"] is True and cfg["ark_update"]["use_forum"] is False
         assert cfg["ark_update"]["notify_group"] is True
         assert cfg["ark_update"]["lang"] == "zh"
         assert botmod.normalize_config({"ark_update": {"lang": "en"}})["ark_update"]["lang"] == "en"
@@ -1553,12 +1585,11 @@ def test_ark_update_unit() -> None:
         # 3) 检测到新版本：dinoindex + Discord 同时报同一版本 -> 合并成一条群消息（不会发两条）
         queue.append([dino("v104.13", "2026-12-26"), disc("v104.13")])
         r3 = asyncio.run(w.check_once(cfg={"enabled": True, "interval_sec": 60, "lang": "en"}, save_state=True))
-        assert len(r3["changes"]) == 2 and r3["pushed"] is True and len(pushed) == 1, (r3, pushed)
+        assert len(r3["changes"]) == 1 and r3["pushed"] is True and len(pushed) == 1, (r3, pushed)
         assert pushed[0][0] == ark_groups, pushed  # 只发到「更新公告推送群号」里设置的群
         msg = pushed[0][1]
-        assert "方舟" in msg and "v104.13" in msg and "Discord" in msg and "dinoindex" in msg, msg
-        assert "Fixed a crash" in msg, msg
-        assert "Fixed a server crash" in msg, msg
+        assert "方舟" in msg and "v104.13" in msg and "Discord" in msg and "dinoindex" not in msg, msg
+        assert "Fixed a crash" in msg and "Fixed a server crash" not in msg, msg
 
         # 4) 后面的论坛源再报同一个 v104.13 -> 去重，不再重复发群
         queue.append([dino("v104.13", "2026-12-26"), forum("v104.13")])
@@ -1583,7 +1614,7 @@ def test_ark_update_unit() -> None:
             {"source": "steamcmd-build", "buildid": "12345678"},
             {"source": "survivetheark-forum", "network_version": "v104.5", "first_entry": "v104.5 - Major - 12/22/2026"},
         ])
-        assert "12345678" in text and "官方论坛" in text and "v104.5" in text, text
+        assert "12345678" in text and "官方论坛" not in text and "v104.5" not in text, text
 
         # 6.1) 中文翻译：用内置词库翻译名称 + 固定句式；可切换原文/中文
         demo = ("【方舟：生存飞升 · 更新公告】最新版本（测试消息）\n"
@@ -1618,7 +1649,7 @@ def test_ark_update_unit() -> None:
         assert r6["ok"] is True and r6["summary"] and len(pushed) == n_before + 1, (r6, pushed)
         assert pushed[-1][0] == ark_groups, pushed
         sent = pushed[-1][1]
-        assert "测试消息" in sent and "v104.14" in sent and "v104.5" in sent and "Discord" in sent, sent
+        assert "测试消息" in sent and "v104.14" in sent and "v104.5" not in sent and sent.count("◆") == 1, sent
         queue.append([{"source": "dinoindex", "ok": False, "error": "HTTP 503"},
                       {"source": "survivetheark-forum", "ok": False, "error": "timeout"}])
         r7 = asyncio.run(w.send_latest_notice(cfg={"enabled": True, "interval_sec": 60}))
@@ -1635,7 +1666,172 @@ def test_ark_update_unit() -> None:
             assert r8["ok"] is False and "发群失败" in r8.get("error", ""), r8
         finally:
             bridge.send_groups = old_send
-        print("[ok] ARK 更新公告监测单测：基线/变化检测/同版本去重/群消息格式/临时检测/手动发最新公告 均正常")
+        # 8) arkbaike 免 Token 镜像（含冬季仙境 MOD 更新）+ dinoindex 新页面结构 + Discord MOD 版本号
+        ncfg = botmod.normalize_config({"ark_update": {}})["ark_update"]
+        assert ncfg["use_arkbaike"] is True and ncfg["discord_channel_id"] == "1319488362159276064", ncfg
+        legacy_ncfg = botmod.normalize_config({"ark_update": {"discord_channel_id": "735188487615283232"}})["ark_update"]
+        assert legacy_ncfg["discord_channel_id"] == "1319488362159276064", legacy_ncfg
+        custom_ncfg = botmod.normalize_config({"ark_update": {"discord_channel_id": "123456789012345678"}})["ark_update"]
+        assert custom_ncfg["discord_channel_id"] == "123456789012345678"
+
+        assert botmod.ArkUpdateWatcher._match_discord_patch(
+            "Winter Wonderland Mod Update - v66\n- Increased Jolly Stone spawns") == ("v66", "Winter Wonderland Mod Update - v66")
+        dm = botmod.ArkUpdateWatcher._match_discord_patch("v104.13 - Minor version for Servers\n- Fixed a crash")
+        assert dm and dm[0] == "v104.13", dm
+
+        new_di_html = """
+        <html><body>
+        <aside class="pt-status behind"><strong>Observed server build v104.13</strong></aside>
+        <div id="patchList">
+          <details class="pt-record" id="patch-v104-12-2026-12-24" data-patch-card data-platforms="Server" open>
+           <summary><div class="pt-summary">
+             <div class="pt-build"><strong>v104.12</strong><small class="pt-latest">Latest</small></div>
+             <div class="pt-title"><b>Minor version for Servers</b><span>Server</span></div>
+             <div class="pt-date"><time datetime="2026-12-24">Dec 24, 2026</time><span>29 changes</span></div>
+           </div></summary>
+           <div class="pt-content"><ul>
+             <li><span class="pt-tag">Bug fixes</span><span class="pt-line">Fixed a client crash when loading into a second map (Caused by Winter Wonderland Mod. Please update your servers)</span></li>
+             <li><span class="pt-tag">Gameplay</span><span class="pt-line">Increased the number of Potions produced per brew at the Potion Station.</span></li>
+           </ul></div>
+          </details>
+        </div></body></html>
+        """
+        fixture = json.loads((ROOT / "tests" / "fixtures" / "arkbaike_patch_sample.json").read_text(encoding="utf-8"))
+
+        async def fake_text_html(url, headers=None, timeout=30):
+            if "dinoindex" in url:
+                return new_di_html
+            if "arkbaike.com" in url:
+                return json.dumps(fixture, ensure_ascii=False)
+            raise RuntimeError("unexpected url " + url)
+
+        old_ft = w._fetch_text
+        w._fetch_text = fake_text_html
+        try:
+            di = asyncio.run(w._fetch_dinoindex())
+            assert di["ok"] and di["version"] == "v104.12" and di["date"] == "2026-12-24", di
+            assert "Minor version for Servers" in (di["kind"] or "") and di["observed_server_build"] == "v104.13", di
+            assert len(di["bullets"]) == 2 and "Winter Wonderland Mod" in di["bullets"][0], di
+            ab = asyncio.run(w._fetch_arkbaike())
+            assert ab["ok"] and ab["version"] == "v66" and len(ab["items"]) >= 2, ab
+            top_it = ab["items"][0]
+            assert top_it["title_zh"] == "冬季仙境 Mod 更新 - v66" and top_it["is_mod"] is True, top_it
+            assert top_it["bullets_zh"] and not top_it["bullets_zh"][0].startswith("-"), top_it
+            assert ab["items"][1]["version"] == "v104.12" and ab["items"][1]["is_mod"] is False, ab["items"][1]
+        finally:
+            w._fetch_text = old_ft
+
+        def ab_wrap(items):
+            return {"source": "arkbaike", "ok": True, "key": items[0]["id"], "version": items[0]["version"],
+                    "kind": items[0]["kind"], "title_zh": items[0]["title_zh"], "items": items}
+
+        base_items = fixture_to_items = [
+            dict(top_it),
+            dict(ab["items"][1]),
+        ]
+        n_pushed0 = len(pushed)
+        # 首次接入 arkbaike：只记基线不刷历史（哪怕里面有冬季仙境 v66）
+        queue.append([ab_wrap(base_items)])
+        ra = asyncio.run(w.check_once(cfg={"enabled": True, "interval_sec": 60}, save_state=True))
+        assert ra["baseline"] == ["arkbaike"] and not ra["changes"] and len(pushed) == n_pushed0, ra
+        # 内容不变：不推送
+        queue.append([ab_wrap(base_items)])
+        rb = asyncio.run(w.check_once(cfg={"enabled": True, "interval_sec": 60}, save_state=True))
+        assert not rb["changes"] and len(pushed) == n_pushed0, rb
+
+        # 同一个检测间隔内连出 2 条新补丁（一条本体服务器 v104.13 + 一条冬季仙境 MOD v67）：两条都要推出来，按时间顺序
+        new_srv = {
+            "source": "arkbaike", "id": "1999999999999999901", "key": "1999999999999999901", "ok": True,
+            "version": "v104.25", "kind": "server", "is_mod": False,
+            "title_zh": "v104.25 - 服务器端小版本", "title_en": "v104.25 - Minor version for Servers",
+            "bullets_zh": ["修复了若干服务器崩溃问题"], "bullets_en": ["Fixed several server crashes"],
+            "date": "2026-12-29", "timestamp": "2026-12-29T01:00:00+00:00", "url": "https://arkbaike.com/patches",
+        }
+        new_mod = {
+            "source": "arkbaike", "id": "1999999999999999902", "key": "1999999999999999902", "ok": True,
+            "version": "v67", "kind": "patch", "is_mod": True,
+            "title_zh": "冬季仙境 Mod 更新 - v67", "title_en": "Winter Wonderland Mod Update - v67",
+            "bullets_zh": ["- Jolly Stone 陆军飞艇刷新率调整为 60%"], "bullets_en": ["- Increased Jolly Stone spawns to 60%"],
+            "date": "2026-12-29", "timestamp": "2026-12-29T02:00:00+00:00", "url": "https://arkbaike.com/patches",
+        }
+        queue.append([ab_wrap([new_mod, new_srv] + base_items)])
+        rc = asyncio.run(w.check_once(cfg={"enabled": True, "interval_sec": 60, "lang": "zh"}, save_state=True))
+        assert rc["pushed"] is True and len(pushed) == n_pushed0 + 1, (rc, len(pushed))
+        cm = pushed[-1][1]
+        assert "官方 MOD 更新：冬季仙境 Mod 更新 - v67" in cm and "Jolly Stone 陆军飞艇刷新率调整为 60%" in cm, cm
+        assert "Jolly 石头" not in cm, cm
+        assert "修复了若干服务器崩溃问题" in cm and cm.index("v104.25") < cm.index("v67"), cm
+
+        # 后面的论坛源再报同一个本体 v104.25 -> 跨源去重不再发
+        queue.append([forum("v104.25")])
+        rd = asyncio.run(w.check_once(cfg={"enabled": True, "interval_sec": 60}, save_state=True))
+        assert not rd["changes"] and len(pushed) == n_pushed0 + 1, rd
+
+        # lang=en 时 arkbaike 发英文原文（title_en / bullets_en）
+        new_mod2 = dict(new_mod, id="1999999999999999903", key="1999999999999999903", version="v68",
+                        title_zh="冬季仙境 Mod 更新 - v68", title_en="Winter Wonderland Mod Update - v68")
+        queue.append([ab_wrap([new_mod2, new_mod, new_srv] + base_items)])
+        re_en = asyncio.run(w.check_once(cfg={"enabled": True, "interval_sec": 60, "lang": "en"}, save_state=True))
+        assert re_en["pushed"] is True and "Winter Wonderland Mod Update - v68" in re_en["message"], re_en
+        assert "冬季仙境 Mod 更新 - v68" not in re_en["message"] and "Increased Jolly Stone spawns to 60%" in re_en["message"], re_en["message"]
+
+        # 发群失败时不推进 arkbaike 已见状态，下轮自动重试
+        bridge.send_groups = fail_send
+        try:
+            fail_item = dict(new_srv, id="1999999999999999904", key="1999999999999999904", version="v104.26", title_zh="v104.26 - 服务器端小版本")
+            queue.append([ab_wrap([fail_item, new_mod2, new_mod, new_srv] + base_items)])
+            rf1 = asyncio.run(w.check_once(cfg={"enabled": True, "interval_sec": 60, "lang": "zh"}, save_state=True))
+            assert rf1["pushed"] is False and rf1["changes"], rf1
+        finally:
+            bridge.send_groups = fake_send
+        queue.append([ab_wrap([fail_item, new_mod2, new_mod, new_srv] + base_items)])
+        rf2 = asyncio.run(w.check_once(cfg={"enabled": True, "interval_sec": 60, "lang": "zh"}, save_state=True))
+        assert rf2["pushed"] is True and "v104.26" in rf2["message"], rf2
+
+        # 群里问「更新公告」时展开 arkbaike 最新两条（直接能看到最新 MOD 补丁与本体补丁）
+        queue.append([ab_wrap([fail_item, new_mod2, new_mod, new_srv] + base_items)])
+        latest_txt = asyncio.run(w.build_latest_message(cfg={"lang": "zh"}))
+        assert "最新版本" in latest_txt and fail_item["title_zh"] in latest_txt and new_mod2["title_zh"] in latest_txt, latest_txt
+
+        # 9) 跨源大重复合并 + 无论坛帖 + 药水短列表折叠 + 精确名称汉化（不猜缩写）
+        assert botmod.ArkUpdateWatcher.localize_patch_names("Yutyrannus") == "羽暴龙"
+        assert botmod.ArkUpdateWatcher.localize_patch_names("冬季仙境 Yuty 生成覆盖") == "冬季仙境 Yuty 生成覆盖"
+        assert botmod.ArkUpdateWatcher.localize_patch_names("Jolly Stone 陆军飞艇") == "Jolly Stone 陆军飞艇"
+        assert botmod.ArkUpdateWatcher.localize_patch_names("Dragontopia 上的 Winter Wonderland Mod 更新") == "龙国上的冬季仙境模组更新"
+        merged_demo = botmod.ArkUpdateWatcher.format_changes([
+            fixture_to_items[0], fixture_to_items[1],
+            {"source": "dinoindex", "ok": True, "version": "v104.12", "date": "2026-12-24", "kind": "服务器小版本更新",
+             "bullets": ["修复了加载第二张地图时客户端崩溃的问题", "羽落药水", "春步药水"], "observed_server_build": "v104.13"},
+            forum("v104.5"),
+        ], lang="zh")
+        assert merged_demo.count("◆") == 2, merged_demo
+        assert "dinoindex" not in merged_demo and "v104.5" not in merged_demo, merged_demo
+        assert "羽落药水、春步药水" in merged_demo and merged_demo.count("羽落药水") == 1, merged_demo
+        assert "龙国" in merged_demo and "Dragontopia" not in merged_demo, merged_demo
+        assert "官服实际构建：v104.13" in merged_demo, merged_demo
+
+        # 手动「更新公告」/测试推送：混入 dinoindex 与 forum 后只发 1 条 MOD + 1 条本体（2 个标题），不重复、无 v104.5 论坛帖
+        n_before2 = len(pushed)
+        queue.append([ab_wrap(base_items),
+                      {"source": "dinoindex", "ok": True, "key": "v104.12|2026-12-24", "version": "v104.12",
+                       "date": "2026-12-24", "kind": "Minor", "bullets": ["Fixed a crash"], "observed_server_build": "v104.13"},
+                      forum("v104.5")])
+        rman = asyncio.run(w.send_latest_notice(cfg={"enabled": True, "interval_sec": 60, "lang": "zh"}))
+        assert rman["ok"] is True and len(pushed) == n_before2 + 1, rman
+        sm = pushed[-1][1]
+        assert sm.count("◆") == 2 and "冬季仙境 Mod 更新 - v66" in sm and "v104.12 - 服务器端小版本" in sm, sm
+        assert "dinoindex" not in sm and "v104.5" not in sm and "羽落药水、春步药水、水呼吸药水、变形药水、遮蔽迷雾药水" in sm, sm
+
+        # 纯论坛帖变化只推进基线、不发群
+        f_base_q = [forum("v104.5")]
+        queue.append(f_base_q)
+        asyncio.run(w.check_once(cfg={"enabled": True, "interval_sec": 60, "group_ids": ark_groups}, save_state=True))
+        n_f = len(pushed)
+        queue.append([forum("v104.6")])
+        rf_only = asyncio.run(w.check_once(cfg={"enabled": True, "interval_sec": 60, "group_ids": ark_groups}, save_state=True))
+        assert not rf_only["pushed"] and not rf_only["message"] and len(pushed) == n_f, rf_only
+
+        print("[ok] ARK 更新公告监测单测：基线/变化检测/同版本去重/群消息格式/临时检测/手动发最新公告/arkbaike MOD补丁/dinoindex新结构/跨源合并瘦身/精确名称汉化 均正常")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -3856,6 +4052,17 @@ def test_help_and_notice_cmds_unit() -> None:
         am = botmod.ArkMaps(ROOT / "bridge" / "mapdata", tmp / "map_cache", None)
         assert am.respond("！") is None and am.respond("!") is None
 
+        # 3b. 感叹号/斜杠后随便加字不再触发资源/龙查询：必须按提示词（/分布 等）或 @机器人 才触发
+        for bad_q in ("！南巨", "!南巨", "！！野人", "！泰克南方巨兽龙", "！龙国 南巨",
+                      "!分布 畸变 聚合物", "！分布 龙国 南巨", "/南巨", "！！你知道我家在那"):
+            assert am.respond(bad_q) is None, bad_q
+            assert asyncio.run(run_case(bad_q, False)) == [], bad_q
+        for q in ("/分布 龙国 南巨", "分布 龙国 南巨", "/资源 黑珍珠"):
+            r_ok = am.respond(q)
+            assert r_ok is not None and r_ok.get("type") in ("image", "text"), (q, r_ok)
+        r_at = am.respond("龙国 南巨", force_plain=True)
+        assert r_at is not None and r_at.get("type") == "image", r_at
+
         # 4. @机器人 + ！→ 也显示帮助说明
         out = asyncio.run(run_case("！", True))
         assert len(out) == 1 and out[0] == help_txt, out
@@ -4226,7 +4433,484 @@ def test_updater_and_mapdata_unit() -> None:
     print("  ✔ 自更新/数据包/Discord 文本 单元测试通过")
 
 
+def test_server_players_query_unit() -> None:
+    """v1.9.5：@机器人 查询服务器人数（关键词扩充、跳过 0 人地图、RCON 失败兜底、仅群主/管理员选项）。"""
+    cfg_def = botmod.normalize_config({})
+    assert cfg_def["features"]["server_players"] is True
+    assert cfg_def["features"]["server_players_admin_only"] is False
+    assert botmod.parse_listplayers_count("") == 0
+    assert botmod.parse_listplayers_count("No players online") == 0
+    assert botmod.parse_listplayers_count("3 players") == 3
+    assert botmod.parse_listplayers_count("0. Alice, 76561198001\n1. Bob (76561198002)\n") == 2
+
+    html = (ROOT / "bridge" / "web" / "index.html").read_text(encoding="utf-8")
+    assert "server_players_admin_only" in html and '"server_players"' in html
+
+    tmp = Path(tempfile.mkdtemp(prefix="crosschat_players_query_"))
+    real_rcon = botmod.rcon_command
+    try:
+        gid = 100201
+        rmgid = 100202
+        bridge = botmod.Bridge(tmp / "config.json", botmod.normalize_config({
+            "onebot": {"ws_url": "ws://127.0.0.1:59991", "group_id": gid},
+            "features": {"resource_map": True, "server_players": True},
+            "resource_map": {"group_ids": [rmgid]},
+            "maps": [
+                {"name": "Server10", "alias": "孤岛", "enabled": True,
+                 "rcon_host": "127.0.0.1", "rcon_port": 27020, "rcon_password": "pw"},
+                {"name": "Server6", "alias": "畸变", "enabled": True,
+                 "rcon_host": "127.0.0.1", "rcon_port": 27021, "rcon_password": "pw"},
+                {"name": "Server99", "alias": "龙国", "enabled": True,
+                 "rcon_host": "127.0.0.1", "rcon_port": 27022, "rcon_password": "pw"},
+                {"name": "ServerStop", "alias": "停用图", "enabled": False,
+                 "rcon_host": "127.0.0.1", "rcon_port": 27023, "rcon_password": "pw"},
+                {"name": "ServerFail", "alias": "创世", "enabled": True,
+                 "rcon_host": "127.0.0.1", "rcon_port": 27024, "rcon_password": "pw"},
+            ],
+        }))
+        bridge.online["ServerFail"] = {"甲", "乙"}  # RCON 失败时本地在线名单兜底 = 2
+        rcon_calls = []
+
+        async def fake_rcon(host, port, password, command, timeout=4.0):
+            rcon_calls.append((port, command))
+            if port == 27020:
+                return "0. A, 1\n1. B, 2\n2. C, 3"
+            if port == 27021:
+                return ""
+            if port == 27022:
+                return "5 players"
+            if port == 27024:
+                raise botmod.RconError("连接失败")
+            raise AssertionError(f"不应查询的端口: {port}")
+        botmod.rcon_command = fake_rcon
+
+        class FakeClient:
+            def __init__(self, bound_gid):
+                self.binding = {"group_id": bound_gid}
+                self.mismatch = False
+                self.detected_qq = 11111
+                self.sent = []
+
+            async def send_to_group(self, group_id, text="", at_qq=None, image=None):
+                self.sent.append((int(group_id), str(text)))
+                return True
+
+        fc = FakeClient(gid)
+        self_id = 11111
+
+        def make_event(text_body, at=True, role="member", group=gid):
+            msg = []
+            if at:
+                msg.append({"type": "at", "data": {"qq": str(self_id)}})
+            msg.append({"type": "text", "data": {"text": (" " if at and text_body else "") + text_body}})
+            sender = {"nickname": "测试"}
+            if role is not None:
+                sender["role"] = role
+            return {"post_type": "message", "message_type": "group", "group_id": group,
+                    "user_id": 10001, "self_id": self_id, "sender": sender,
+                    "message": msg, "raw_message": ""}
+
+        async def run_case(text_body, at=True, role="member", group=gid):
+            n = len(fc.sent)
+            await bridge.on_qq_group_message(make_event(text_body, at, role, group), fc)
+            await asyncio.sleep(0.02)
+            return [t for _g, t in fc.sent[n:] if _g == group]
+
+        async def run():
+            # 1. 参考关键词 + 扩充关键词全部可触发；0 人地图和停用地图不列出；失败地图走兜底
+            for kw in ("服务器人数", "人数", "查询人数", "在线人数", "服务器数量",
+                       "全服在线人数", "多少人在线", "人数？"):
+                bridge._players_query_cache = None
+                out = await run_case(kw)
+                assert len(out) == 1, (kw, out)
+                txt = out[0]
+                assert "全服总人数：10 人" in txt, txt  # 3 + 5 + 2(兜底)
+                assert "· 孤岛：3 人" in txt and "· 龙国：5 人" in txt and "· 创世：2 人" in txt, txt
+                assert "畸变" not in txt and "停用图" not in txt, txt
+            # 缓存生效期间不重复打 RCON
+            n_calls = len(rcon_calls)
+            out = await run_case("在线人数")
+            assert len(out) == 1 and len(rcon_calls) == n_calls
+
+            # 2. 未 @ 机器人不触发人数查询；功能关闭时 @ 也不触发且不走资源分布兜底
+            assert all("【服务器在线人数】" not in t for t in await run_case("人数", at=False))
+            bridge.config["features"]["server_players"] = False
+            assert await run_case("人数", at=True) == []
+            assert await run_case("人数", at=True, group=rmgid) == []
+            bridge.config["features"]["server_players"] = True
+
+            # 3. 仅群主/管理员选项：普通成员或缺失 role 拒绝并提示，owner / admin 正常查
+            bridge.config["features"]["server_players_admin_only"] = True
+            for bad_role in ("member", None, ""):
+                out = await run_case("人数", role=bad_role)
+                assert out == ["查询服务器人数仅限群主或群管理员使用"], (bad_role, out)
+            for ok_role in ("owner", "admin"):
+                out = await run_case("服务器人数", role=ok_role)
+                assert len(out) == 1 and "全服总人数：10 人" in out[0], (ok_role, out)
+
+            # 4. 资源分布群（非绑定群）也可 @ 查询；与方舟更新/汉化等关键词不冲突
+            bridge.config["features"]["server_players_admin_only"] = False
+            out = await run_case("在线人数", at=True, role="member", group=rmgid)
+            assert len(out) == 1 and "全服总人数：10 人" in out[0], out
+            assert "人数" in botmod.SERVER_PLAYERS_KEYWORDS
+            assert not (botmod.SERVER_PLAYERS_KEYWORDS & {"更新", "更新日志", "汉化", "补丁", "信息", "状态"})
+
+        asyncio.run(run())
+        print("[ok] 服务器人数查询 / 权限限制 / 关键词扩充 单元测试通过")
+    finally:
+        botmod.rcon_command = real_rcon
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_player_card_real_id_unit() -> None:
+    """「我的信息」角色ID修复：绑定即保存 PlayerDataID；插件后台批量上报覆盖旧 289 并落盘；查询直接读缓存秒回不请求插件。"""
+    tmp = Path(tempfile.mkdtemp(prefix="crosschat_pid_"))
+    try:
+        cfg = botmod.normalize_config({"ark_update": {"enabled": False}})
+        bridge = botmod.Bridge(tmp / "config.json", cfg)
+        qq, eos = 987654321, "0002abcdef0000000000000000000001"
+
+        # 1) 绑定时的聊天包自带真实角色ID，bind 强写后落盘可读出
+        bridge._update_profile_from_plugin(eos, "龙国", "yakumo_ran", {
+            "level": 200, "tribe": "Tribe of ran", "player_id": 138282074, "tribe_id": 555,
+        })
+        bridge.players.bind(qq, eos, "游戏内绑定")
+        reloaded = botmod.PlayerStore(bridge.players.path)
+        assert str(reloaded.profiles[eos]["player_id"]) == "138282074"
+
+        # 2) 旧存档残留引擎小序号 289（模拟未更新前历史数据）
+        bridge.players.update_profile(eos, player_id=289)
+        card_before = bridge._player_card(qq)
+        assert card_before and "[角色ID] 289" in card_before, card_before
+
+        # 3) 插件连接：插件连上后主动推送批量 profiles 覆盖旧小序号，机器人不额外下发查询指令
+        bridge.clients = {}
+        batch_profiles = {
+            "type": "profiles", "map": "龙国", "port": 7777,
+            "players": [
+                {"eos": eos, "player": "yakumo_ran", "level": 200,
+                 "player_id": 138282074, "tribe": "Tribe of ran", "tribe_id": 555},
+                {"eos": "", "player": "无EOS忽略"}, None,
+            ],
+        }
+        lines = [
+            json.dumps({"type": "hello", "map": "龙国", "port": 7777, "version": "1.2.2"}).encode("utf-8") + b"\n",
+            json.dumps(batch_profiles).encode("utf-8") + b"\n",
+        ]
+
+        class FakeReader:
+            async def readline(self):
+                return lines.pop(0) if lines else b""
+
+        class FakeWriter:
+            def __init__(self):
+                self.sent = []
+            def get_extra_info(self, k):
+                return ("127.0.0.1", 23456)
+            def write(self, data):
+                self.sent.append(bytes(data))
+            async def drain(self):
+                return None
+            def close(self):
+                pass
+            async def wait_closed(self):
+                return None
+
+        fw = FakeWriter()
+        asyncio.run(bridge.handle_plugin(FakeReader(), fw))
+        hub_sent_types = [json.loads(b.decode("utf-8")).get("type") for b in fw.sent]
+        assert hub_sent_types == [], hub_sent_types
+        pair = bridge.players.by_qq(qq)
+        assert pair and str(pair[1].get("player_id")) == "138282074", pair
+        bridge.players.save(force=True)
+        assert str(botmod.PlayerStore(bridge.players.path).profiles[eos]["player_id"]) == "138282074"
+
+        # 4) 查「我的信息」：直接读本地档案回复，不发任何插件请求、不 sleep 等待
+        dw = FakeWriter()
+        bridge.clients[dw] = botmod.PluginClient("龙国", 7777, dw, ("127.0.0.1", 23456))
+        send_calls = []
+        orig_send = bridge._send_to_plugin
+
+        async def spy_send(client, payload):
+            send_calls.append(payload)
+            return await orig_send(client, payload)
+
+        bridge._send_to_plugin = spy_send
+        orig_sleep = asyncio.sleep
+
+        async def forbidden_sleep(s):
+            raise AssertionError("我的信息不应调用 sleep 等待插件回包")
+
+        class FakeOb:
+            def __init__(self):
+                self.replies = []
+            async def send_group(self, text, at_qq=None):
+                self.replies.append((text, at_qq))
+
+        fob = FakeOb()
+        asyncio.sleep = forbidden_sleep
+        try:
+            asyncio.run(bridge._handle_qq_my_info(fob, qq, "yakumo_ran"))
+        finally:
+            asyncio.sleep = orig_sleep
+            bridge._send_to_plugin = orig_send
+        assert send_calls == [], send_calls
+        assert dw.sent == [], dw.sent
+        assert fob.replies and fob.replies[0][1] == qq
+        assert "[角色ID] 138282074" in fob.replies[0][0] and "289" not in fob.replies[0][0], fob.replies
+        print("[ok] 「我的信息」角色ID修复（绑定即落盘 / 后台 profiles 同步覆盖旧值 / 秒读不发查询）单测通过")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+
+def test_player_death_tribe_unit() -> None:
+    """v1.9.5：玩家被击杀通知显示部落名开关（默认关闭；开启后带部落前缀，无部落或 RichColor 空部落时不加）。"""
+    assert botmod.normalize_config({})["features"]["player_death_show_tribe"] is False
+    assert botmod.normalize_config({"features": {"player_death_show_tribe": 1}})["features"]["player_death_show_tribe"] is True
+    html = (ROOT / "bridge" / "web" / "index.html").read_text(encoding="utf-8")
+    assert '"player_death_show_tribe"' in html
+
+    async def run():
+        tmp = Path(tempfile.mkdtemp(prefix="crosschat_pd_tribe_"))
+        try:
+            bridge = botmod.Bridge(tmp / "config.json", botmod.normalize_config({
+                "features": {"player_death": True, "dinosaur_language": "zh"},
+            }))
+            sent = []
+
+            async def fake_send(text, *a, **kw):
+                sent.append(text)
+                return True
+            bridge.send_group = fake_send
+            ev = {"kind": "player_death", "player": "迪亚波罗", "level": "125",
+                  "tribe": "星辰远征军", "killer": "剧毒飞龙", "killer_level": "85"}
+
+            await bridge.on_game_event("Server10", ev)
+            assert sent[-1] == "[[Server10]] 迪亚波罗 - Lvl 125 被 剧毒飞龙 - Lvl 85 击杀了", sent[-1]
+
+            bridge.config["features"]["player_death_show_tribe"] = True
+            await bridge.on_game_event("Server10", dict(ev, tribe="星辰远征军"))
+            assert sent[-1] == "[[Server10]] 星辰远征军部落的迪亚波罗 - Lvl 125 被 剧毒飞龙 - Lvl 85 击杀了", sent[-1]
+
+            # 部落名本身已带「部落」时不重复拼「部落部落」
+            await bridge.on_game_event("Server10", dict(ev, tribe="摸鱼联盟部落"))
+            assert "摸鱼联盟部落的迪亚波罗" in sent[-1] and "部落部落" not in sent[-1], sent[-1]
+
+            # 无部落 / RichColor 行 tribe="" → 不加空前缀
+            for t in ("", "  "):
+                await bridge.on_game_event("Server10", dict(ev, tribe=t))
+                assert sent[-1] == "[[Server10]] 迪亚波罗 - Lvl 125 被 剧毒飞龙 - Lvl 85 击杀了", sent[-1]
+
+            # 完整走 on_log_line（纯文本击杀行）：开启开关后正确带部落
+            bridge.online.clear()
+            line = "[2026.12.29-12.33.46:607][266]2026.12.29_12.33.46: 迪亚波罗 - Lvl 125 (333方舟) was killed by a 剧毒飞龙 - Lvl 85 ()!\n"
+            await bridge.on_log_line("Server10", line)
+            assert any("333方舟部落的迪亚波罗" in s for s in sent), sent[-3:]
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    asyncio.run(run())
+    print("[ok] 玩家被击杀通知显示部落名开关单元测试通过")
+
+
+def test_custom_nicknames_unit() -> None:
+    """v1.9.7：外置 nicknames.txt 预填全部内置词，格式 正式名=词1，词2，修改/增删/迁移/热更新与接口。"""
+    import time as _time
+    tmp = Path(tempfile.mkdtemp(prefix="cc_alias_unit_"))
+    try:
+        names = botmod.DinosaurNames()
+        alias_path = tmp / "nicknames.txt"
+        import ark_maps as ammod
+        am = ammod.ArkMaps(ROOT / "bridge" / "mapdata", tmp / "cache", names, alias_file=alias_path)
+        assert am.available, am.unavailable_reason
+
+        # 1) 首次启动自动生成带全量内置词的对照表（不是空白模板）
+        assert alias_path.is_file()
+        text0 = alias_path.read_text(encoding="utf-8-sig")
+        assert ammod.ALIAS_FILE_FORMAT_MARK in text0
+        assert "\n[龙]\n" in text0 and "\n[资源]\n" in text0 and "\n[地图]\n" in text0
+        st0 = am.alias_status(check=False)
+        assert st0["warnings"] == [] and st0["warnings_total"] == 0, st0
+        assert st0["species_entries"] >= 300 and st0["resource_entries"] >= 40 and st0["map_entries"] == len(am.maps), st0
+        assert st0["total"] > 1000, st0
+
+        lines0 = {ln.split("=", 1)[0]: ln.split("=", 1)[1] for ln in text0.splitlines() if "=" in ln and not ln.startswith("#")}
+        assert "南方巨兽龙" in lines0 and "南巨" in lines0["南方巨兽龙"] and "南方" in lines0["南方巨兽龙"]
+        assert "霸王龙" in lines0 and "Rex" in lines0["霸王龙"]
+        assert "硅珍珠" in lines0 and "黑珍珠" in lines0
+        assert am.match_species("dragontopia", "南巨")["en"] == "Giganotosaurus"
+        assert am.match_resource("黑珠") == "black-pearl"
+        assert am.match_map("瓦尔")["id"] == "valguero"
+
+        # 找一张同时有南巨和霸王龙的图
+        both_maps = [m for m in am.maps
+                     if am.match_species(m["id"], "Giganotosaurus") and am.match_species(m["id"], "Rex")]
+        assert both_maps, "找不到同时有南巨和霸王龙的地图"
+        target_map = both_maps[0]["id"]
+
+        # 2) 用户核心场景：在右边末尾加词（中文逗号与英文逗号混用也支持）
+        new_lines = []
+        for ln in text0.splitlines():
+            if ln.startswith("南方巨兽龙="):
+                ln = ln + "，巨兽"
+            elif ln.startswith("霸王龙="):
+                ln = ln + ", 霸王, 霸霸"
+            new_lines.append(ln)
+        am.save_alias_text("\n".join(new_lines) + "\n")
+
+        it_jushou = am.match_species(target_map, "巨兽")
+        assert it_jushou and it_jushou["en"] == "Giganotosaurus", it_jushou
+        assert am.match_species(target_map, "霸王")["en"] == "Rex", am.match_species(target_map, "霸王")
+        assert am.match_species(target_map, "霸霸")["en"] == "Rex"
+
+        r_lzg = am.respond("/分布 龙国 巨兽")
+        # 龙国没有南巨数据时至少走物种匹配；用确定有南巨的地图名测出图
+        assert r_lzg is not None, r_lzg
+        m_name = am.get_map(target_map)["name"]
+        r_img = am.respond(f"/分布 {m_name} 巨兽")
+        assert r_img and r_img["type"] == "image" and r_img["meta"]["target"] == "Giganotosaurus", r_img.get("meta")
+        r_bawang = am.respond(f"/分布 {m_name} 霸霸")
+        assert r_bawang and r_bawang["type"] == "image" and r_bawang["meta"]["target"] == "Rex", r_bawang.get("meta")
+        # 普通不带提示词、没地图的闲聊不触发
+        assert am.respond("巨兽", force_plain=False) is None
+
+        # 3) 从右边删掉一个词 -> 该词不再指向该目标（即使程序原本内置认识它）
+        removed = "\n".join(
+            ln.replace("，南巨", "") if ln.startswith("南方巨兽龙=") else ln for ln in new_lines
+        ) + "\n"
+        am.save_alias_text(removed)
+        it_after_del = am.match_species(target_map, "南巨")
+        assert not (it_after_del and it_after_del["en"] == "Giganotosaurus"), it_after_del
+        # 其他未删的内置词不受影响
+        assert am.match_species(target_map, "南方")["en"] == "Giganotosaurus"
+
+        # 4) 把内置词改绑给另一种龙（写在靠后行生效，并带提示）+ 同一正式名分两行写自动合并
+        merge_text_lines = []
+        for ln in new_lines:
+            merge_text_lines.append(ln)
+            if ln.startswith("南方巨兽龙="):
+                merge_text_lines.append("脊背龙 = 脊背龙，南巨")
+            if ln.startswith("霸王龙="):
+                merge_text_lines.append("霸王龙 = 二狗子\n错行没有等号")
+        merge_text = "\n".join(merge_text_lines) + "\n"
+        am.save_alias_text(merge_text)
+        smid = [m["id"] for m in am.maps
+                if am.match_species(m["id"], "Spino") and am.match_species(m["id"], "Giganotosaurus")][0]
+        assert am.match_species(smid, "南巨")["en"] == "Spino", am.match_species(smid, "南巨")
+        assert am.match_species(smid, "二狗子")["en"] == "Rex"
+        assert am.match_species(smid, "霸王")["en"] == "Rex"  # 前面一行的词仍保留
+        st_w = am.alias_status(check=False)
+        assert any("南巨" in w for w in st_w["warnings"]) and any("缺少「=」" in w for w in st_w["warnings"]), st_w["warnings"]
+
+        # 5) 放错分段 & 未知正式名 & 左边写多个词 都给出黄字提示且不生效
+        bad_text = (ammod.ALIAS_FILE_FORMAT_MARK + "\n"
+                    "[地图]\n玛纳迦尔姆=跳跳\n"
+                    "[龙]\n不存在的龙XYZ=词1\n老鹰, 雄鹰=阿根廷巨鹰\n")
+        am.save_alias_text(bad_text)
+        warns_txt = "\n".join(am.alias_status(check=False)["warnings"])
+        assert "放错分段" in warns_txt and "不存在的龙XYZ" in warns_txt and "只写一个正式名" in warns_txt, warns_txt
+        assert am.match_species(smid, "跳跳") is None or am.match_species(smid, "跳跳")["en"] != "Managarmr"
+
+        # 6) 热更新：外部直接写文件，下一次查询自动重载
+        hot = text0.replace("霸王龙=霸王龙", "霸王龙=霸王龙，热更词", 1)
+        alias_path.write_text(hot, encoding="utf-8")
+        _time.sleep(0.05)
+        am._alias_check_ts = 0.0
+        am.respond(f"分布 {m_name} 热更词")
+        assert am.match_species(target_map, "热更词")["en"] == "Rex"
+
+        # 7) GBK 编码兼容（记事本 ANSI 保存）
+        alias_path.write_bytes(("[龙]\n霸王龙=霸王龙，铁蛋\n[资源]\n聚合物=聚合物，嘎吱\n").encode("gbk"))
+        am.reload_aliases()
+        assert am.match_species(target_map, "铁蛋")["en"] == "Rex"
+        assert am.match_resource("嘎吱") == "polymer"
+
+        # 8) 旧版（v1.9.6 格式）文件自动迁移成全量词表：生成备份且旧自定义绑定不丢
+        legacy_path = tmp / "legacy_dir" / "nicknames.txt"
+        legacy_path.parent.mkdir(parents=True)
+        legacy_path.write_text("老鹰 = 阿根廷巨鹰\n[资源]\n白珠 = 硅珍珠\n[地图]\n老家 = 孤岛\n", encoding="utf-8")
+        am_legacy = ammod.ArkMaps(ROOT / "bridge" / "mapdata", tmp / "cache_legacy", names, alias_file=legacy_path)
+        mig_text = legacy_path.read_text(encoding="utf-8-sig")
+        assert ammod.ALIAS_FILE_FORMAT_MARK in mig_text and "老鹰" in mig_text and "南方巨兽龙=" in mig_text
+        assert list(legacy_path.parent.glob("nicknames_旧版备份_*.txt")), "未生成旧版备份文件"
+        assert am_legacy.match_species(target_map, "老鹰")["en"] == "Argentavis"
+        assert am_legacy.match_resource("白珠") == "silica"
+        assert am_legacy.match_map("老家")["id"] == "the-island"
+
+        # 9) 恢复默认全量词表：自定义词清空、生成重置前备份
+        reset_info = am.reset_aliases()
+        assert "南方巨兽龙=" in reset_info["content"] and "热更词" not in reset_info["content"]
+        it_reset = am.match_species(target_map, "热更词")
+        assert not (it_reset and it_reset["en"] == "Rex"), it_reset
+        assert list(tmp.glob("nicknames_重置前备份_*.txt")), "恢复默认未生成备份"
+
+        # 9.5) 边界：文件被清空到没有任何有效绑定时不应把内置词全部禁用；先无地图包后装地图包自动补全词表
+        am.save_alias_text("# 只剩注释没有有效行\n")
+        assert am.match_species(target_map, "南巨")["en"] == "Giganotosaurus"
+        assert am.match_resource("黑珠") == "black-pearl"
+
+        late_dir = tmp / "late_mapdata_test"
+        (tmp / "empty_md").mkdir()
+        am_late = ammod.ArkMaps(tmp / "empty_md", tmp / "cache_late", names, alias_file=late_dir / "nicknames.txt")
+        late_raw = (late_dir / "nicknames.txt").read_text(encoding="utf-8-sig")
+        assert ammod.ALIAS_FILE_FORMAT_MARK in late_raw and ammod.ALIAS_FILE_READY_MARK not in late_raw
+        # 模拟用户在地图包未装时先写了一条资源自定义行
+        late_raw += "\n[资源]\n聚合物=聚合物，先写矿\n"
+        (late_dir / "nicknames.txt").write_text(late_raw, encoding="utf-8")
+        am_late.reload_data(ROOT / "bridge" / "mapdata")
+        late_after = (late_dir / "nicknames.txt").read_text(encoding="utf-8-sig")
+        assert ammod.ALIAS_FILE_READY_MARK in late_after
+        assert any(ln.startswith("南方巨兽龙=") for ln in late_after.splitlines() if not ln.startswith("#"))
+        assert am_late.match_species(target_map, "南巨")["en"] == "Giganotosaurus"
+        assert am_late.match_resource("先写矿") == "polymer", "装包补全时应保留用户先前手写的自定义词"
+        am.reset_aliases()
+
+        # 10) 面板 HTTP 接口
+        class FakeBridge:
+            config = {"web": {"password": ""}}
+            ark_maps = am
+            _authorized = lambda self, req: True
+            def log_event(self, *a, **kw):
+                pass
+        fb = FakeBridge()
+        class Req:
+            def __init__(self, body=None):
+                self._body = body or {}
+        async def fake_read_json(req):
+            return req._body
+        fb._read_json_body = lambda req: fake_read_json(req)
+        BridgeCls = botmod.Bridge
+
+        async def http_check():
+            g = await BridgeCls._handle_maps_aliases_get(fb, Req())
+            body = json.loads(g.text)
+            assert body["ok"] and "南方巨兽龙=" in body["content"] and body["path"].endswith("nicknames.txt"), body.get("content", "")[:200]
+            content_save = body["content"].replace("霸王龙=霸王龙", "霸王龙=霸王龙，接口测试词", 1)
+            sv = await BridgeCls._handle_maps_aliases_save(fb, Req({"content": content_save}))
+            b2 = json.loads(sv.text)
+            assert b2["ok"] and am.match_species(target_map, "接口测试词")["en"] == "Rex", b2
+            rl = await BridgeCls._handle_maps_aliases_reload(fb, Req())
+            b3 = json.loads(rl.text)
+            assert b3["ok"] and am.match_species(target_map, "接口测试词")["en"] == "Rex"
+            rs = await BridgeCls._handle_maps_aliases_reset(fb, Req())
+            b4 = json.loads(rs.text)
+            assert b4["ok"] and "接口测试词" not in b4["content"] and "南方巨兽龙=" in b4["content"], b4
+            # 未授权拒绝
+            fb._authorized = lambda req: False
+            g2 = await BridgeCls._handle_maps_aliases_get(fb, Req())
+            assert g2.status == 401
+        asyncio.run(http_check())
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("[ok] 全量预填称呼对照 nicknames.txt（正式名=词列表）单元测试通过")
+
+
 if __name__ == "__main__":
+    test_custom_nicknames_unit()
+
+    test_player_card_real_id_unit()
+    test_player_death_tribe_unit()
+    test_server_players_query_unit()
     test_updater_and_mapdata_unit()
     test_tame_batch_unit()
     test_tame_tribe_dedupe_unit()

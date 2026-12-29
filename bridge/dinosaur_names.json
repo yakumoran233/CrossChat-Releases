@@ -402,5 +402,29 @@
     "Water Jug Bug": "水壶虫",
     "Wild Reindeer": "野生驯鹿",
     "Winter Drakeling": "冬之精灵龙"
-  }
+  },
+  "bosses": {
+    "Broodmother Lysrix": "育母蜘蛛",
+    "Megapithecus": "银背金刚",
+    "Dragon": "喷火龙",
+    "Manticore": "狮身蝎尾兽",
+    "Overseer": "监察者",
+    "Moeder, Master of the Ocean": "海洋之主·莫德尔",
+    "Corrupted Master Controller": "腐化主宰者",
+    "Rockwell": "罗克韦尔",
+    "Ice Titan": "冰原泰坦",
+    "Desert Titan": "沙漠泰坦",
+    "Forest Titan": "森林泰坦",
+    "King Titan": "君王泰坦",
+    "Lost King": "失落之王",
+    "Lost Queen": "失落王后",
+    "Nunatak": "冰峰飞龙",
+    "Grendel": "大盗龙王·格伦德尔",
+    "Hydraskos the Unbroken": "海德拉科斯",
+    "Natrix The Devious": "蛇发女妖",
+    "Thodes the Widowmaker": "独眼巨人",
+    "Abyssalus the Void Beneath": "下界北海巨妖",
+    "Shallocis the Void Above": "上界北海巨妖"
+  },
+  "bosses_source": "https://www.ark.run/bosses（ark.run BOSS 首领图鉴 boss-index，21 个首领官方中文名；难度后缀 Gamma/Beta/Alpha = 简单/中等/困难）"
 }
